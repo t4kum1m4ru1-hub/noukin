@@ -1,0 +1,11 @@
+{
+  "name": "noukin-workout-illustrator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Programmatic 3D voxel and low-poly workout illustration renderer for Noukin.",
+  "scripts": {
+    "render:pilot": "node render_batch.mjs --only mac01,mac11,mac16,mac24,mac27",
+    "render:all": "node render_batch.mjs --all"
+  }
+}

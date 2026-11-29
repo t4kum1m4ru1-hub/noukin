@@ -408,7 +408,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 4,
       primaryMuscleIds: <String>['m0', 'm2', 'm13'],
       synergistMuscleIds: <String>['m1', 'm14', 'm16', 'm17'],
-      imageAssetPath: 'assets/images/workout/leg_press.avif',
+      imageAssetPath: 'assets/images/workout/mac01_leg_press.png',
     ),
     Machine(
       id: 'mac2',
@@ -420,6 +420,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 6,
       primaryMuscleIds: <String>['m0', 'm2'],
       synergistMuscleIds: <String>['m1', 'm14', 'm16'],
+      imageAssetPath: 'assets/images/workout/mac02_hack_squat.png',
     ),
     Machine(
       id: 'mac3',
@@ -431,6 +432,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 2,
       primaryMuscleIds: <String>['m0', 'm2'],
       synergistMuscleIds: <String>['m1', 'm5', 'm14', 'm16'],
+      imageAssetPath: 'assets/images/workout/mac03_pendulum_squat.png',
     ),
     Machine(
       id: 'mac4',
@@ -442,6 +444,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 6,
       primaryMuscleIds: <String>['m0', 'm2'],
       synergistMuscleIds: <String>['m1', 'm14', 'm16'],
+      imageAssetPath: 'assets/images/workout/mac04_belt_squat.png',
     ),
     Machine(
       id: 'mac5',
@@ -453,6 +456,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 9,
       primaryMuscleIds: <String>['m0', 'm13'],
       synergistMuscleIds: <String>['m18'],
+      imageAssetPath: 'assets/images/workout/mac05_leg_extension.png',
     ),
     Machine(
       id: 'mac6',
@@ -464,6 +468,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 6,
       primaryMuscleIds: <String>['m1'],
       synergistMuscleIds: <String>['m15', 'm17', 'm24', 'm25'],
+      imageAssetPath: 'assets/images/workout/mac06_leg_curl.png',
     ),
     Machine(
       id: 'mac7',
@@ -475,6 +480,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 2,
       primaryMuscleIds: <String>['m2', 'm5', 'm14', 'm27'],
       synergistMuscleIds: <String>['m15', 'm24', 'm26', 'm28'],
+      imageAssetPath: 'assets/images/workout/mac07_abduction_adduction.png',
     ),
     Machine(
       id: 'mac8',
@@ -486,6 +492,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 3,
       primaryMuscleIds: <String>['m2'],
       synergistMuscleIds: <String>['m0', 'm1', 'm5', 'm9', 'm26'],
+      imageAssetPath: 'assets/images/workout/mac08_glute_hip_thrust.png',
     ),
     Machine(
       id: 'mac9',
@@ -497,6 +504,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 2,
       primaryMuscleIds: <String>['m2', 'm5', 'm10', 'm14'],
       synergistMuscleIds: <String>['m1', 'm13', 'm26'],
+      imageAssetPath: 'assets/images/workout/mac09_multi_hip.png',
     ),
     Machine(
       id: 'mac10',
@@ -508,6 +516,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 7,
       primaryMuscleIds: <String>['m16', 'm17'],
       synergistMuscleIds: <String>['m19', 'm20', 'm21', 'm22', 'm23'],
+      imageAssetPath: 'assets/images/workout/mac10_calf_raise.png',
     ),
     Machine(
       id: 'mac11',
@@ -519,7 +528,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 4,
       primaryMuscleIds: <String>['m3'],
       synergistMuscleIds: <String>['m12', 'm32', 'm33', 'm34'],
-      imageAssetPath: 'assets/images/workout/bench_press.avif',
+      imageAssetPath: 'assets/images/workout/mac11_chest_press.png',
     ),
     Machine(
       id: 'mac12',
@@ -531,6 +540,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 3,
       primaryMuscleIds: <String>['m29'],
       synergistMuscleIds: <String>['m12', 'm33', 'm34'],
+      imageAssetPath: 'assets/images/workout/mac12_incline_chest_press.png',
     ),
     Machine(
       id: 'mac13',
@@ -542,6 +552,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 5,
       primaryMuscleIds: <String>['m30'],
       synergistMuscleIds: <String>['m4', 'm12', 'm34'],
+      imageAssetPath: 'assets/images/workout/mac13_decline_chest_press.png',
     ),
     Machine(
       id: 'mac14',
@@ -553,6 +564,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 6,
       primaryMuscleIds: <String>['m3'],
       synergistMuscleIds: <String>['m31', 'm32', 'm33', 'm34'],
+      imageAssetPath: 'assets/images/workout/mac14_pec_fly.png',
     ),
     Machine(
       id: 'mac15',
@@ -564,6 +576,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 2,
       primaryMuscleIds: <String>['m12', 'm30'],
       synergistMuscleIds: <String>['m4', 'm31', 'm34', 'm42'],
+      imageAssetPath: 'assets/images/workout/mac15_seated_dip.png',
     ),
     Machine(
       id: 'mac16',
@@ -585,6 +598,7 @@ abstract final class MasterData {
         'm43',
         'm44',
       ],
+      imageAssetPath: 'assets/images/workout/mac16_lat_pulldown.png',
     ),
     Machine(
       id: 'mac17',
@@ -596,6 +610,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 3,
       primaryMuscleIds: <String>['m4', 'm6', 'm42'],
       synergistMuscleIds: <String>['m9', 'm11', 'm36', 'm40', 'm43', 'm44'],
+      imageAssetPath: 'assets/images/workout/mac17_seated_row.png',
     ),
     Machine(
       id: 'mac18',
@@ -615,6 +630,7 @@ abstract final class MasterData {
         'm41',
         'm44',
       ],
+      imageAssetPath: 'assets/images/workout/mac18_iso_lateral_row.png',
     ),
     Machine(
       id: 'mac19',
@@ -626,6 +642,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 6,
       primaryMuscleIds: <String>['m4', 'm30'],
       synergistMuscleIds: <String>['m12', 'm31', 'm33', 'm40', 'm42'],
+      imageAssetPath: 'assets/images/workout/mac19_pullover.png',
     ),
     Machine(
       id: 'mac20',
@@ -645,6 +662,7 @@ abstract final class MasterData {
         'm41',
         'm44',
       ],
+      imageAssetPath: 'assets/images/workout/mac20_chest_supported_t_bar_row.png',
     ),
     Machine(
       id: 'mac21',
@@ -656,6 +674,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 3,
       primaryMuscleIds: <String>['m34', 'm35'],
       synergistMuscleIds: <String>['m6', 'm12', 'm29', 'm33', 'm37', 'm41'],
+      imageAssetPath: 'assets/images/workout/mac21_shoulder_press.png',
     ),
     Machine(
       id: 'mac22',
@@ -667,6 +686,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 5,
       primaryMuscleIds: <String>['m36'],
       synergistMuscleIds: <String>['m6', 'm38', 'm39', 'm40', 'm42'],
+      imageAssetPath: 'assets/images/workout/mac22_rear_delt.png',
     ),
     Machine(
       id: 'mac23',
@@ -678,6 +698,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 6,
       primaryMuscleIds: <String>['m35'],
       synergistMuscleIds: <String>['m33', 'm37', 'm41'],
+      imageAssetPath: 'assets/images/workout/mac23_lateral_raise.png',
     ),
     Machine(
       id: 'mac24',
@@ -689,6 +710,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 4,
       primaryMuscleIds: <String>['m11', 'm43'],
       synergistMuscleIds: <String>['m44', 'm46', 'm47'],
+      imageAssetPath: 'assets/images/workout/mac24_bicep_curl.png',
     ),
     Machine(
       id: 'mac25',
@@ -700,6 +722,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 6,
       primaryMuscleIds: <String>['m11', 'm43'],
       synergistMuscleIds: <String>['m44', 'm46'],
+      imageAssetPath: 'assets/images/workout/mac25_preacher_curl.png',
     ),
     Machine(
       id: 'mac26',
@@ -711,6 +734,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 5,
       primaryMuscleIds: <String>['m12'],
       synergistMuscleIds: <String>['m45', 'm48'],
+      imageAssetPath: 'assets/images/workout/mac26_tricep_extension.png',
     ),
     Machine(
       id: 'mac27',
@@ -722,6 +746,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 3,
       primaryMuscleIds: <String>['m7'],
       synergistMuscleIds: <String>['m49', 'm50', 'm51'],
+      imageAssetPath: 'assets/images/workout/mac27_abdominal_crunch.png',
     ),
     Machine(
       id: 'mac28',
@@ -733,6 +758,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 5,
       primaryMuscleIds: <String>['m49', 'm50'],
       synergistMuscleIds: <String>['m7', 'm8', 'm9', 'm10', 'm52'],
+      imageAssetPath: 'assets/images/workout/mac28_rotary_torso.png',
     ),
     Machine(
       id: 'mac29',
@@ -744,6 +770,7 @@ abstract final class MasterData {
       defaultSessionsSinceUsed: 4,
       primaryMuscleIds: <String>['m9'],
       synergistMuscleIds: <String>['m1', 'm2', 'm52', 'm53'],
+      imageAssetPath: 'assets/images/workout/mac29_back_extension.png',
     ),
   ];
 

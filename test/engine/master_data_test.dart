@@ -144,19 +144,16 @@ void main() {
       // All 54 muscles must be covered by at least one machine
       expect(allCoveredMuscles.length, 54);
 
-      // Image asset paths
-      expect(
-        MasterData.machineById['mac1']!.imageAssetPath,
-        'assets/images/workout/leg_press.avif',
-      );
-      expect(
-        MasterData.machineById['mac11']!.imageAssetPath,
-        'assets/images/workout/bench_press.avif',
-      );
+      // Image asset paths: all 29 machines have PNG assets that exist on disk
       for (final mac in MasterData.machines) {
-        if (mac.id != 'mac1' && mac.id != 'mac11') {
-          expect(mac.imageAssetPath, isNull, reason: '${mac.id} should be null');
-        }
+        final path = mac.imageAssetPath;
+        expect(path, isNotNull, reason: '${mac.id} must have imageAssetPath');
+        expect(path, endsWith('.png'), reason: '${mac.id} should use PNG asset');
+        expect(
+          File(path!).existsSync(),
+          isTrue,
+          reason: 'Asset file missing on disk: $path',
+        );
       }
 
       // Default offsets from HTML customOffsets

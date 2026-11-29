@@ -89,12 +89,7 @@ void main() {
           )
         : flow;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark,
-        home: home,
-      ),
-    );
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: home));
     await tester.pumpAndSettle();
   }
 
@@ -106,7 +101,6 @@ void main() {
   }
 
   void expectNoR1ViolationsInWidgetTree(WidgetTester tester) {
-    expect(find.byType(Slider), findsNothing);
     expect(find.byKey(const Key('card_volume')), findsNothing);
     expect(find.byKey(const Key('volume_slider')), findsNothing);
     expect(find.byKey(const Key('volume_value_text')), findsNothing);
@@ -119,7 +113,6 @@ void main() {
     expect(find.byKey(const Key('btn_media_vol_up')), findsNothing);
     expect(find.textContaining('Gym AI'), findsNothing);
     expect(find.textContaining('button_controll_test'), findsNothing);
-    expect(find.textContaining('音声ガイド'), findsNothing);
     expect(find.textContaining('チュートリアル'), findsNothing);
     expect(find.textContaining('状態A'), findsNothing);
     expect(find.textContaining('状態B'), findsNothing);
@@ -190,64 +183,70 @@ void main() {
       expect(controller.exercises[1].weightKg, 2.5);
     });
 
-    test('sanitizes non-finite initial weightKg (NaN / Infinity) on adjustWeight', () {
-      final ctrlNan = TrainingSessionController.fromExercises(
-        exercises: [
-          PrescribedExercise(
-            machine: MasterData.machines[0],
-            weightKg: double.nan,
-            reps: 10,
-            sets: 3,
-            primaryMuscleNames: const ['大腿四頭筋'],
-            synergistMuscleNames: const ['大臀筋'],
-          ),
-        ],
-      );
-      addTearDown(ctrlNan.dispose);
-      ctrlNan.adjustWeight(2.5);
-      expect(ctrlNan.weightKg.isFinite, isTrue);
-      expect(ctrlNan.weightKg, greaterThanOrEqualTo(2.5));
-      expect(ctrlNan.toCompletedRecords().first.weightKg.isFinite, isTrue);
+    test(
+      'sanitizes non-finite initial weightKg (NaN / Infinity) on adjustWeight',
+      () {
+        final ctrlNan = TrainingSessionController.fromExercises(
+          exercises: [
+            PrescribedExercise(
+              machine: MasterData.machines[0],
+              weightKg: double.nan,
+              reps: 10,
+              sets: 3,
+              primaryMuscleNames: const ['大腿四頭筋'],
+              synergistMuscleNames: const ['大臀筋'],
+            ),
+          ],
+        );
+        addTearDown(ctrlNan.dispose);
+        ctrlNan.adjustWeight(2.5);
+        expect(ctrlNan.weightKg.isFinite, isTrue);
+        expect(ctrlNan.weightKg, greaterThanOrEqualTo(2.5));
+        expect(ctrlNan.toCompletedRecords().first.weightKg.isFinite, isTrue);
 
-      final ctrlInf = TrainingSessionController.fromExercises(
-        exercises: [
-          PrescribedExercise(
-            machine: MasterData.machines[0],
-            weightKg: double.infinity,
-            reps: 10,
-            sets: 3,
-            primaryMuscleNames: const ['大腿四頭筋'],
-            synergistMuscleNames: const ['大臀筋'],
-          ),
-        ],
-      );
-      addTearDown(ctrlInf.dispose);
-      ctrlInf.adjustWeight(2.5);
-      expect(ctrlInf.weightKg.isFinite, isTrue);
-      expect(ctrlInf.weightKg, greaterThanOrEqualTo(2.5));
-      expect(ctrlInf.toCompletedRecords().first.weightKg.isFinite, isTrue);
+        final ctrlInf = TrainingSessionController.fromExercises(
+          exercises: [
+            PrescribedExercise(
+              machine: MasterData.machines[0],
+              weightKg: double.infinity,
+              reps: 10,
+              sets: 3,
+              primaryMuscleNames: const ['大腿四頭筋'],
+              synergistMuscleNames: const ['大臀筋'],
+            ),
+          ],
+        );
+        addTearDown(ctrlInf.dispose);
+        ctrlInf.adjustWeight(2.5);
+        expect(ctrlInf.weightKg.isFinite, isTrue);
+        expect(ctrlInf.weightKg, greaterThanOrEqualTo(2.5));
+        expect(ctrlInf.toCompletedRecords().first.weightKg.isFinite, isTrue);
 
-      final ctrlNeg = TrainingSessionController.fromExercises(
-        exercises: [
-          PrescribedExercise(
-            machine: MasterData.machines[0],
-            weightKg: double.nan,
-            reps: 10,
-            sets: 3,
-            primaryMuscleNames: const ['大腿四頭筋'],
-            synergistMuscleNames: const ['大臀筋'],
-          ),
-        ],
-      );
-      addTearDown(ctrlNeg.dispose);
-      ctrlNeg.adjustWeight(-2.5);
-      expect(ctrlNeg.weightKg.isFinite, isTrue);
-      expect(ctrlNeg.weightKg, 2.5);
-    });
+        final ctrlNeg = TrainingSessionController.fromExercises(
+          exercises: [
+            PrescribedExercise(
+              machine: MasterData.machines[0],
+              weightKg: double.nan,
+              reps: 10,
+              sets: 3,
+              primaryMuscleNames: const ['大腿四頭筋'],
+              synergistMuscleNames: const ['大臀筋'],
+            ),
+          ],
+        );
+        addTearDown(ctrlNeg.dispose);
+        ctrlNeg.adjustWeight(-2.5);
+        expect(ctrlNeg.weightKg.isFinite, isTrue);
+        expect(ctrlNeg.weightKg, 2.5);
+      },
+    );
 
     test('sanitizes NaN/Infinity/<=0 weightKg and <1 reps/sets immediately on construction', () {
       expect(TrainingSessionController.formatWeightNumber(double.nan), '2.5');
-      expect(TrainingSessionController.formatWeightNumber(double.infinity), '2.5');
+      expect(
+        TrainingSessionController.formatWeightNumber(double.infinity),
+        '2.5',
+      );
       expect(TrainingSessionController.formatWeightNumber(0.0), '2.5');
       expect(TrainingSessionController.formatWeightNumber(-5.0), '2.5');
       expect(TrainingSessionController.formatWeightNumber(1.5), '1.5');
@@ -274,7 +273,11 @@ void main() {
         addTearDown(ctrl.dispose);
 
         expect(ctrl.weightKg, 2.5, reason: 'badWeight=$badWeight');
-        expect(ctrl.formattedWeightDisplay, '2.5 kg', reason: 'badWeight=$badWeight');
+        expect(
+          ctrl.formattedWeightDisplay,
+          '2.5 kg',
+          reason: 'badWeight=$badWeight',
+        );
         expect(ctrl.reps, 1);
         expect(ctrl.sets, 1);
         expect(ctrl.currentExercise.weightKg, 2.5);
@@ -494,10 +497,7 @@ void main() {
       expect(hist.lastFeedback, WorkoutFeedback.tooLight);
       expect(hist.sessionsSinceUsed, 0);
       for (final mId in originalSecond.machine.primaryMuscleIds) {
-        expect(
-          completionResult!.advanceResult.muscleStates[mId]!.blankDays,
-          1,
-        );
+        expect(completionResult!.advanceResult.muscleStates[mId]!.blankDays, 1);
       }
     });
   });
@@ -541,10 +541,7 @@ void main() {
     ) async {
       MenuGenerationResult? latestMenu;
 
-      await pumpFlow(
-        tester,
-        onMenuGenerated: (menu) => latestMenu = menu,
-      );
+      await pumpFlow(tester, onMenuGenerated: (menu) => latestMenu = menu);
 
       // Select a specific muscle
       await tapWithScroll(
@@ -557,10 +554,7 @@ void main() {
       await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
       expect(latestMenu, isNotNull);
       expect(latestMenu!.focusMuscleId, isNotNull);
-      expect(
-        MasterData.muscleById[latestMenu!.focusMuscleId!]!.name,
-        '上腕二頭筋',
-      );
+      expect(MasterData.muscleById[latestMenu!.focusMuscleId!]!.name, '上腕二頭筋');
 
       // Back out to A1 and reset dropdown to 指定なし (null)
       await tester.tap(find.byKey(const Key('training_back_button')));
@@ -582,10 +576,7 @@ void main() {
     ) async {
       MenuGenerationResult? tiredMenu;
 
-      await pumpFlow(
-        tester,
-        onMenuGenerated: (menu) => tiredMenu = menu,
-      );
+      await pumpFlow(tester, onMenuGenerated: (menu) => tiredMenu = menu);
       await tapWithScroll(tester, find.byKey(const Key('course_short')));
       await tapWithScroll(tester, find.byKey(const Key('condition_tired')));
       await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
@@ -596,347 +587,363 @@ void main() {
 
       // Verify -5% weight on the same prescribed machine compared to normal
       final firstMachine = tiredMenu!.exercises.first.machine;
-      final expectedNormalRaw = defaultProfile.bodyWeightKg *
+      final expectedNormalRaw =
+          defaultProfile.bodyWeightKg *
           firstMachine.bwFactor *
           defaultProfile.gender.firstTimeWeightFactor *
           defaultProfile.experience.firstTimeWeightFactor;
-      final expectedNormalRounded =
-          ((expectedNormalRaw / 2.5).round() * 2.5).clamp(2.5, double.infinity);
+      final expectedNormalRounded = ((expectedNormalRaw / 2.5).round() * 2.5)
+          .clamp(2.5, double.infinity);
       final expectedTired =
-          (((expectedNormalRounded * 0.95) / 2.5).round() * 2.5)
-              .clamp(2.5, double.infinity);
+          (((expectedNormalRounded * 0.95) / 2.5).round() * 2.5).clamp(
+            2.5,
+            double.infinity,
+          );
       expect(tiredMenu!.exercises.first.weightKg, expectedTired);
     });
 
-    testWidgets('all-injured empty menu stays on A1 with SnackBar and no crash', (
-      WidgetTester tester,
-    ) async {
-      var menuCount = 0;
-      var completedCount = 0;
+    testWidgets(
+      'all-injured empty menu stays on A1 with SnackBar and no crash',
+      (WidgetTester tester) async {
+        var menuCount = 0;
+        var completedCount = 0;
 
-      await pumpFlow(
-        tester,
-        muscleStates: buildDefaultStates(allInjured: true),
-        onMenuGenerated: (_) => menuCount++,
-        onWorkoutCompleted: (_) => completedCount++,
-      );
+        await pumpFlow(
+          tester,
+          muscleStates: buildDefaultStates(allInjured: true),
+          onMenuGenerated: (_) => menuCount++,
+          onWorkoutCompleted: (_) => completedCount++,
+        );
 
-      await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
+        await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
 
-      expect(tester.takeException(), isNull);
-      expect(menuCount, 0);
-      expect(completedCount, 0);
-      expect(find.byType(TrainingPreScreen), findsOneWidget);
-      expect(find.byKey(const Key('btn_start_workout')), findsOneWidget);
-      expect(find.byKey(const Key('exercise_title')), findsNothing);
-      expect(find.byType(SnackBar), findsOneWidget);
-    });
+        expect(tester.takeException(), isNull);
+        expect(menuCount, 0);
+        expect(completedCount, 0);
+        expect(find.byType(TrainingPreScreen), findsOneWidget);
+        expect(find.byKey(const Key('btn_start_workout')), findsOneWidget);
+        expect(find.byKey(const Key('exercise_title')), findsNothing);
+        expect(find.byType(SnackBar), findsOneWidget);
+      },
+    );
 
-    testWidgets('TrainingPreScreen catches onStartWorkout exception, shows error SnackBar, and allows retry', (
-      WidgetTester tester,
-    ) async {
-      var attempts = 0;
+    testWidgets(
+      'TrainingPreScreen catches onStartWorkout exception, shows error SnackBar, and allows retry',
+      (WidgetTester tester) async {
+        var attempts = 0;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark,
-          home: TrainingPreScreen(
-            clock: () => DateTime(2026, 11, 20, 18, 0),
-            onStartWorkout: ({
-              required course,
-              required condition,
-              required focusMuscleId,
-            }) async {
-              attempts++;
-              if (attempts == 1) {
-                throw StateError('Simulated menu generation failure');
-              }
-              return true;
-            },
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark,
+            home: TrainingPreScreen(
+              clock: () => DateTime(2026, 11, 20, 18, 0),
+              onStartWorkout:
+                  ({
+                    required course,
+                    required condition,
+                    required focusMuscleId,
+                  }) async {
+                    attempts++;
+                    if (attempts == 1) {
+                      throw StateError('Simulated menu generation failure');
+                    }
+                    return true;
+                  },
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
-      expect(tester.takeException(), isNull);
-      expect(attempts, 1);
-      expect(find.byType(SnackBar), findsOneWidget);
-      expect(find.text('メニューの生成に失敗しました。もう一度お試しください。'), findsOneWidget);
+        await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
+        expect(tester.takeException(), isNull);
+        expect(attempts, 1);
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.text('メニューの生成に失敗しました。もう一度お試しください。'), findsOneWidget);
 
-      final retryBtn = tester.widget<ElevatedButton>(
-        find.byKey(const Key('btn_start_workout')),
-      );
-      expect(retryBtn.onPressed, isNotNull);
+        final retryBtn = tester.widget<ElevatedButton>(
+          find.byKey(const Key('btn_start_workout')),
+        );
+        expect(retryBtn.onPressed, isNotNull);
 
-      await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
-      expect(tester.takeException(), isNull);
-      expect(attempts, 2);
-    });
+        await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
+        expect(tester.takeException(), isNull);
+        expect(attempts, 2);
+      },
+    );
   });
 
   group('4. Screen A2 & A3 guards (back abort, image fallback, double-tap)', () {
-    testWidgets('training_back_button aborts without calling onWorkoutCompleted', (
-      WidgetTester tester,
-    ) async {
-      var completed = false;
-      await pumpFlow(
-        tester,
-        onWorkoutCompleted: (_) => completed = true,
-      );
+    testWidgets(
+      'training_back_button aborts without calling onWorkoutCompleted',
+      (WidgetTester tester) async {
+        var completed = false;
+        await pumpFlow(tester, onWorkoutCompleted: (_) => completed = true);
 
-      await tapWithScroll(tester, find.byKey(const Key('course_short')));
-      await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
+        await tapWithScroll(tester, find.byKey(const Key('course_short')));
+        await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
 
-      await tapWithScroll(tester, find.byKey(const Key('btn_weight_up')));
-      await tester.tap(find.byKey(const Key('training_back_button')));
-      await tester.pumpAndSettle();
+        await tapWithScroll(tester, find.byKey(const Key('btn_weight_up')));
+        await tester.tap(find.byKey(const Key('training_back_button')));
+        await tester.pumpAndSettle();
 
-      expect(completed, isFalse);
-      expect(find.byType(TrainingPreScreen), findsOneWidget);
-      expect(find.byKey(const Key('btn_start_workout')), findsOneWidget);
-    });
+        expect(completed, isFalse);
+        expect(find.byType(TrainingPreScreen), findsOneWidget);
+        expect(find.byKey(const Key('btn_start_workout')), findsOneWidget);
+      },
+    );
 
-    testWidgets('renders fallback Icons.fitness_center for null, missing, and .avif assets with zero FlutterError', (
-      WidgetTester tester,
-    ) async {
-      final macAvif = MasterData.machineById['mac1']!; // leg_press.avif
-      final macMissing = macAvif.copyWith(
-        id: 'mac_missing',
-        imageAssetPath: 'assets/images/workout/missing_asset.avif',
-      );
-      final macNull = MasterData.machineById['mac2']!; // imageAssetPath == null
+    testWidgets(
+      'renders fallback Icons.fitness_center for null, missing, and .avif assets with zero FlutterError',
+      (WidgetTester tester) async {
+        final macAvif = MasterData.machineById['mac1']!.copyWith(
+          imageAssetPath: 'assets/images/workout/leg_press.avif',
+        );
+        final macMissing = macAvif.copyWith(
+          id: 'mac_missing',
+          imageAssetPath: 'assets/images/workout/missing_asset.avif',
+        );
+        final macNull = MasterData.machineById['mac2']!.copyWith(
+          clearImageAssetPath: true,
+        );
 
-      final controller = TrainingSessionController.fromExercises(
-        exercises: [
-          PrescribedExercise(
-            machine: macAvif,
-            weightKg: 80,
-            reps: 10,
-            sets: 3,
-            primaryMuscleNames: const ['大腿四頭筋'],
-            synergistMuscleNames: const ['大臀筋'],
+        final controller = TrainingSessionController.fromExercises(
+          exercises: [
+            PrescribedExercise(
+              machine: macAvif,
+              weightKg: 80,
+              reps: 10,
+              sets: 3,
+              primaryMuscleNames: const ['大腿四頭筋'],
+              synergistMuscleNames: const ['大臀筋'],
+            ),
+            PrescribedExercise(
+              machine: macMissing,
+              weightKg: 70,
+              reps: 10,
+              sets: 3,
+              primaryMuscleNames: const ['大腿四頭筋'],
+              synergistMuscleNames: const ['大臀筋'],
+            ),
+            PrescribedExercise(
+              machine: macNull,
+              weightKg: 60,
+              reps: 10,
+              sets: 3,
+              primaryMuscleNames: const ['ハムストリングス'],
+              synergistMuscleNames: const ['大臀筋'],
+            ),
+          ],
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark,
+            home: TrainingScreen(controller: controller),
           ),
-          PrescribedExercise(
-            machine: macMissing,
-            weightKg: 70,
-            reps: 10,
-            sets: 3,
-            primaryMuscleNames: const ['大腿四頭筋'],
-            synergistMuscleNames: const ['大臀筋'],
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpAndSettle();
+
+        // mac1 (.avif): either engine decoded it into RawImage or errorBuilder showed fitness_center, with 0 FlutterErrors
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('exercise_image')), findsOneWidget);
+        final hasDecodedOrFallback =
+            find
+                .descendant(
+                  of: find.byKey(const Key('exercise_image')),
+                  matching: find.byIcon(Icons.fitness_center),
+                )
+                .evaluate()
+                .isNotEmpty ||
+            find
+                .descendant(
+                  of: find.byKey(const Key('exercise_image')),
+                  matching: find.byType(RawImage),
+                )
+                .evaluate()
+                .isNotEmpty;
+        expect(hasDecodedOrFallback, isTrue);
+
+        // Advance to macMissing (missing asset -> errorBuilder must show Icons.fitness_center)
+        await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
+        await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('exercise_image')),
+            matching: find.byIcon(Icons.fitness_center),
           ),
-          PrescribedExercise(
-            machine: macNull,
-            weightKg: 60,
-            reps: 10,
-            sets: 3,
-            primaryMuscleNames: const ['ハムストリングス'],
-            synergistMuscleNames: const ['大臀筋'],
+          findsOneWidget,
+        );
+
+        // Advance to mac2 (null imageAssetPath -> direct Icons.fitness_center fallback)
+        await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('exercise_image')), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('exercise_image')),
+            matching: find.byIcon(Icons.fitness_center),
           ),
-        ],
-      );
-      addTearDown(controller.dispose);
+          findsOneWidget,
+        );
+      },
+    );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark,
-          home: TrainingScreen(controller: controller),
-        ),
-      );
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'btn_finish_workout is disabled before selection and guards rapid double-tap',
+      (WidgetTester tester) async {
+        var submitCount = 0;
+        final completer = Completer<void>();
 
-      // mac1 (.avif): either engine decoded it into RawImage or errorBuilder showed fitness_center, with 0 FlutterErrors
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('exercise_image')), findsOneWidget);
-      final hasDecodedOrFallback =
-          find
-              .descendant(
-                of: find.byKey(const Key('exercise_image')),
-                matching: find.byIcon(Icons.fitness_center),
-              )
-              .evaluate()
-              .isNotEmpty ||
-          find
-              .descendant(
-                of: find.byKey(const Key('exercise_image')),
-                matching: find.byType(RawImage),
-              )
-              .evaluate()
-              .isNotEmpty;
-      expect(hasDecodedOrFallback, isTrue);
-
-      // Advance to macMissing (missing asset -> errorBuilder must show Icons.fitness_center)
-      await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
-      await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pumpAndSettle();
-
-      expect(tester.takeException(), isNull);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('exercise_image')),
-          matching: find.byIcon(Icons.fitness_center),
-        ),
-        findsOneWidget,
-      );
-
-      // Advance to mac2 (null imageAssetPath -> direct Icons.fitness_center fallback)
-      await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
-
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('exercise_image')), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('exercise_image')),
-          matching: find.byIcon(Icons.fitness_center),
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('btn_finish_workout is disabled before selection and guards rapid double-tap', (
-      WidgetTester tester,
-    ) async {
-      var submitCount = 0;
-      final completer = Completer<void>();
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark,
-          home: ReviewScreen(
-            onSubmitFeedback: (_) {
-              submitCount++;
-              return completer.future;
-            },
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark,
+            home: ReviewScreen(
+              onSubmitFeedback: (_) {
+                submitCount++;
+                return completer.future;
+              },
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Tapping while disabled does nothing
-      await tester.tap(find.byKey(const Key('btn_finish_workout')));
-      await tester.pump();
-      expect(submitCount, 0);
+        // Tapping while disabled does nothing
+        await tester.tap(find.byKey(const Key('btn_finish_workout')));
+        await tester.pump();
+        expect(submitCount, 0);
 
-      // Select feedback and tap twice rapidly before completer finishes
-      await tapWithScroll(tester, find.byKey(const Key('feedback_just_right')));
-      await tester.tap(find.byKey(const Key('btn_finish_workout')));
-      await tester.tap(find.byKey(const Key('btn_finish_workout')));
-      await tester.pump();
-      expect(submitCount, 1);
+        // Select feedback and tap twice rapidly before completer finishes
+        await tapWithScroll(
+          tester,
+          find.byKey(const Key('feedback_just_right')),
+        );
+        await tester.tap(find.byKey(const Key('btn_finish_workout')));
+        await tester.tap(find.byKey(const Key('btn_finish_workout')));
+        await tester.pump();
+        expect(submitCount, 1);
 
-      completer.complete();
-      await tester.pumpAndSettle();
-      expect(submitCount, 1);
-    });
+        completer.complete();
+        await tester.pumpAndSettle();
+        expect(submitCount, 1);
+      },
+    );
 
-    testWidgets('rapid double-tap on btn_finish_workout with microtask-completing onWorkoutCompleted saves only once', (
-      WidgetTester tester,
-    ) async {
-      final completions = <WorkoutCompletionResult>[];
+    testWidgets(
+      'rapid double-tap on btn_finish_workout with microtask-completing onWorkoutCompleted saves only once',
+      (WidgetTester tester) async {
+        final completions = <WorkoutCompletionResult>[];
 
-      await pumpFlow(
-        tester,
-        onWorkoutCompleted: (result) =>
-            Future<void>.microtask(() => completions.add(result)),
-      );
+        await pumpFlow(
+          tester,
+          onWorkoutCompleted: (result) =>
+              Future<void>.microtask(() => completions.add(result)),
+        );
 
-      await tapWithScroll(tester, find.byKey(const Key('course_short')));
-      await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
+        await tapWithScroll(tester, find.byKey(const Key('course_short')));
+        await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
 
-      // '開始' -> '次へ' (ex 1) -> '次へ' (ex 2) -> A3
-      await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
-      await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
-      await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
-      expect(find.byType(ReviewScreen), findsOneWidget);
+        // '開始' -> '次へ' (ex 1) -> '次へ' (ex 2) -> A3
+        await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
+        await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
+        await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
+        expect(find.byType(ReviewScreen), findsOneWidget);
 
-      await tapWithScroll(tester, find.byKey(const Key('feedback_just_right')));
-      final finishBtn = find.byKey(const Key('btn_finish_workout'));
-      await tester.ensureVisible(finishBtn);
-      await tester.pumpAndSettle();
+        await tapWithScroll(
+          tester,
+          find.byKey(const Key('feedback_just_right')),
+        );
+        final finishBtn = find.byKey(const Key('btn_finish_workout'));
+        await tester.ensureVisible(finishBtn);
+        await tester.pumpAndSettle();
 
-      await tester.tap(finishBtn);
-      await tester.tap(finishBtn, warnIfMissed: false);
-      await tester.pumpAndSettle();
+        await tester.tap(finishBtn);
+        await tester.tap(finishBtn, warnIfMissed: false);
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      expect(completions, hasLength(1));
-      expect(find.byType(TrainingPreScreen), findsOneWidget);
-    });
+        expect(tester.takeException(), isNull);
+        expect(completions, hasLength(1));
+        expect(find.byType(TrainingPreScreen), findsOneWidget);
+      },
+    );
 
-    testWidgets('unmounting TrainingFlowScreen while A2 is pushed keeps controller alive without FlutterError', (
-      WidgetTester tester,
-    ) async {
-      var showFlow = true;
-      late StateSetter setHostState;
-      MenuGenerationResult? generatedMenu;
+    testWidgets(
+      'unmounting TrainingFlowScreen while A2 is pushed keeps controller alive without FlutterError',
+      (WidgetTester tester) async {
+        var showFlow = true;
+        late StateSetter setHostState;
+        MenuGenerationResult? generatedMenu;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark,
-          home: StatefulBuilder(
-            builder: (context, setState) {
-              setHostState = setState;
-              return showFlow
-                  ? TrainingFlowScreen(
-                      profile: defaultProfile,
-                      muscleStates: buildDefaultStates(),
-                      machineHistory: buildDefaultHistory(),
-                      clock: () => DateTime(2026, 11, 20, 18, 0),
-                      onMenuGenerated: (menu) => generatedMenu = menu,
-                    )
-                  : const Scaffold(
-                      body: Center(child: Text('Other Tab')),
-                    );
-            },
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark,
+            home: StatefulBuilder(
+              builder: (context, setState) {
+                setHostState = setState;
+                return showFlow
+                    ? TrainingFlowScreen(
+                        profile: defaultProfile,
+                        muscleStates: buildDefaultStates(),
+                        machineHistory: buildDefaultHistory(),
+                        clock: () => DateTime(2026, 11, 20, 18, 0),
+                        onMenuGenerated: (menu) => generatedMenu = menu,
+                      )
+                    : const Scaffold(body: Center(child: Text('Other Tab')));
+              },
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tapWithScroll(tester, find.byKey(const Key('course_short')));
-      await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
-      expect(find.byType(TrainingScreen), findsOneWidget);
-      expect(generatedMenu, isNotNull);
+        await tapWithScroll(tester, find.byKey(const Key('course_short')));
+        await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
+        expect(find.byType(TrainingScreen), findsOneWidget);
+        expect(generatedMenu, isNotNull);
 
-      final initialWeight = generatedMenu!.exercises.first.weightKg;
-      final expectedWeight = double.parse(
-        (initialWeight + 2.5).toStringAsFixed(1),
-      );
-      final expectedWeightLabel =
-          '${TrainingSessionController.formatWeightNumber(expectedWeight)} kg';
+        final initialWeight = generatedMenu!.exercises.first.weightKg;
+        final expectedWeight = double.parse(
+          (initialWeight + 2.5).toStringAsFixed(1),
+        );
+        final expectedWeightLabel =
+            '${TrainingSessionController.formatWeightNumber(expectedWeight)} kg';
 
-      // Unmount TrainingFlowScreen while A2 remains pushed on Navigator
-      setHostState(() {
-        showFlow = false;
-      });
-      await tester.pumpAndSettle();
-      expect(find.byType(TrainingFlowScreen), findsNothing);
-      expect(find.byType(TrainingScreen), findsOneWidget);
+        // Unmount TrainingFlowScreen while A2 remains pushed on Navigator
+        setHostState(() {
+          showFlow = false;
+        });
+        await tester.pumpAndSettle();
+        expect(find.byType(TrainingFlowScreen), findsNothing);
+        expect(find.byType(TrainingScreen), findsOneWidget);
 
-      // Interacting with A2 must not throw a disposed-controller FlutterError
-      await tapWithScroll(tester, find.byKey(const Key('btn_weight_up')));
-      expect(tester.takeException(), isNull);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('card_weight')),
-          matching: find.text(expectedWeightLabel),
-        ),
-        findsOneWidget,
-      );
+        // Interacting with A2 must not throw a disposed-controller FlutterError
+        await tapWithScroll(tester, find.byKey(const Key('btn_weight_up')));
+        expect(tester.takeException(), isNull);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('card_weight')),
+            matching: find.text(expectedWeightLabel),
+          ),
+          findsOneWidget,
+        );
 
-      // Back button pops A2 cleanly with zero errors
-      await tester.tap(find.byKey(const Key('training_back_button')));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(find.byType(TrainingScreen), findsNothing);
-      expect(find.text('Other Tab'), findsOneWidget);
-    });
+        // Back button pops A2 cleanly with zero errors
+        await tester.tap(find.byKey(const Key('training_back_button')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(TrainingScreen), findsNothing);
+        expect(find.text('Other Tab'), findsOneWidget);
+      },
+    );
 
     testWidgets('lower clamps hold at 2.5 kg / 1 rep / 1 set in UI', (
       WidgetTester tester,
@@ -974,142 +981,186 @@ void main() {
       expect(find.text('1 セット'), findsOneWidget);
     });
 
-    testWidgets('ReviewScreen catches onSubmitFeedback exception, shows error SnackBar, and allows retry', (
-      WidgetTester tester,
-    ) async {
-      var attempts = 0;
+    testWidgets(
+      'ReviewScreen catches onSubmitFeedback exception, shows error SnackBar, and allows retry',
+      (WidgetTester tester) async {
+        var attempts = 0;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark,
-          home: ReviewScreen(
-            onSubmitFeedback: (_) async {
-              attempts++;
-              if (attempts == 1) {
-                throw StateError('Simulated persistence failure');
-              }
-            },
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark,
+            home: ReviewScreen(
+              onSubmitFeedback: (_) async {
+                attempts++;
+                if (attempts == 1) {
+                  throw StateError('Simulated persistence failure');
+                }
+              },
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tapWithScroll(tester, find.byKey(const Key('feedback_just_right')));
-      await tapWithScroll(tester, find.byKey(const Key('btn_finish_workout')));
+        await tapWithScroll(
+          tester,
+          find.byKey(const Key('feedback_just_right')),
+        );
+        await tapWithScroll(
+          tester,
+          find.byKey(const Key('btn_finish_workout')),
+        );
 
-      expect(tester.takeException(), isNull);
-      expect(attempts, 1);
-      expect(find.byType(ReviewScreen), findsOneWidget);
-      expect(find.byType(SnackBar), findsOneWidget);
-      expect(find.text('保存に失敗しました。もう一度お試しください。'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        expect(attempts, 1);
+        expect(find.byType(ReviewScreen), findsOneWidget);
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.text('保存に失敗しました。もう一度お試しください。'), findsOneWidget);
 
-      final retryBtn = tester.widget<ElevatedButton>(
-        find.byKey(const Key('btn_finish_workout')),
-      );
-      expect(retryBtn.onPressed, isNotNull);
+        final retryBtn = tester.widget<ElevatedButton>(
+          find.byKey(const Key('btn_finish_workout')),
+        );
+        expect(retryBtn.onPressed, isNotNull);
 
-      await tapWithScroll(tester, find.byKey(const Key('btn_finish_workout')));
-      expect(tester.takeException(), isNull);
-      expect(attempts, 2);
-      final submittedBtn = tester.widget<ElevatedButton>(
-        find.byKey(const Key('btn_finish_workout')),
-      );
-      expect(submittedBtn.onPressed, isNull);
-    });
+        await tapWithScroll(
+          tester,
+          find.byKey(const Key('btn_finish_workout')),
+        );
+        expect(tester.takeException(), isNull);
+        expect(attempts, 2);
+        final submittedBtn = tester.widget<ElevatedButton>(
+          find.byKey(const Key('btn_finish_workout')),
+        );
+        expect(submittedBtn.onPressed, isNull);
+      },
+    );
 
-    testWidgets('TrainingFlowScreen catches onWorkoutCompleted exception on A3, shows error SnackBar, and retries to A1', (
-      WidgetTester tester,
-    ) async {
-      var attempts = 0;
-      WorkoutCompletionResult? savedResult;
+    testWidgets(
+      'TrainingFlowScreen catches onWorkoutCompleted exception on A3, shows error SnackBar, and retries to A1',
+      (WidgetTester tester) async {
+        var attempts = 0;
+        WorkoutCompletionResult? savedResult;
 
-      await pumpFlow(
-        tester,
-        onWorkoutCompleted: (result) async {
-          attempts++;
-          if (attempts == 1) {
-            throw Exception('Simulated DB save failure');
-          }
-          savedResult = result;
-        },
-      );
+        await pumpFlow(
+          tester,
+          onWorkoutCompleted: (result) async {
+            attempts++;
+            if (attempts == 1) {
+              throw Exception('Simulated DB save failure');
+            }
+            savedResult = result;
+          },
+        );
 
-      await tapWithScroll(tester, find.byKey(const Key('course_short')));
-      await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
+        await tapWithScroll(tester, find.byKey(const Key('course_short')));
+        await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
 
-      // '開始' -> '次へ' (ex 1) -> '次へ' (ex 2) -> A3
-      await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
-      await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
-      await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
-      expect(find.byType(ReviewScreen), findsOneWidget);
+        // '開始' -> '次へ' (ex 1) -> '次へ' (ex 2) -> A3
+        await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
+        await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
+        await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
+        expect(find.byType(ReviewScreen), findsOneWidget);
 
-      await tapWithScroll(tester, find.byKey(const Key('feedback_just_right')));
-      await tapWithScroll(tester, find.byKey(const Key('btn_finish_workout')));
+        await tapWithScroll(
+          tester,
+          find.byKey(const Key('feedback_just_right')),
+        );
+        await tapWithScroll(
+          tester,
+          find.byKey(const Key('btn_finish_workout')),
+        );
 
-      expect(tester.takeException(), isNull);
-      expect(attempts, 1);
-      expect(savedResult, isNull);
-      expect(find.byType(ReviewScreen), findsOneWidget);
-      expect(find.byType(SnackBar), findsOneWidget);
-      expect(find.text('保存に失敗しました。もう一度お試しください。'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        expect(attempts, 1);
+        expect(savedResult, isNull);
+        expect(find.byType(ReviewScreen), findsOneWidget);
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.text('保存に失敗しました。もう一度お試しください。'), findsOneWidget);
 
-      final retryBtn = tester.widget<ElevatedButton>(
-        find.byKey(const Key('btn_finish_workout')),
-      );
-      expect(retryBtn.onPressed, isNotNull);
+        final retryBtn = tester.widget<ElevatedButton>(
+          find.byKey(const Key('btn_finish_workout')),
+        );
+        expect(retryBtn.onPressed, isNotNull);
 
-      await tapWithScroll(tester, find.byKey(const Key('btn_finish_workout')));
-      expect(tester.takeException(), isNull);
-      expect(attempts, 2);
-      expect(savedResult, isNotNull);
-      expect(find.byType(TrainingPreScreen), findsOneWidget);
-      expect(find.byType(ReviewScreen), findsNothing);
-    });
+        await tapWithScroll(
+          tester,
+          find.byKey(const Key('btn_finish_workout')),
+        );
+        expect(tester.takeException(), isNull);
+        expect(attempts, 2);
+        expect(savedResult, isNotNull);
+        expect(find.byType(TrainingPreScreen), findsOneWidget);
+        expect(find.byType(ReviewScreen), findsNothing);
+      },
+    );
   });
 
   group('5. Responsive layout & zero-overflow checks', () {
     for (final spec in <({String name, Size size, bool withNavBar})>[
-      (name: '360x640 standalone', size: const Size(360, 640), withNavBar: false),
-      (name: '360x640 with NavigationBar', size: const Size(360, 640), withNavBar: true),
+      (
+        name: '360x640 standalone',
+        size: const Size(360, 640),
+        withNavBar: false,
+      ),
+      (
+        name: '360x640 with NavigationBar',
+        size: const Size(360, 640),
+        withNavBar: true,
+      ),
       (name: '390x844', size: const Size(390, 844), withNavBar: false),
       (name: '1280x800', size: const Size(1280, 800), withNavBar: false),
     ]) {
-      testWidgets('zero overflow across A1 -> A2 (5 items + swap sheet) -> A3 on ${spec.name}', (
-        WidgetTester tester,
-      ) async {
-        await pumpFlow(
-          tester,
-          surfaceSize: spec.size,
-          wrapWithNavigationBar: spec.withNavBar,
-        );
-        expect(tester.takeException(), isNull);
+      testWidgets(
+        'zero overflow across A1 -> A2 (5 items + swap sheet) -> A3 on ${spec.name}',
+        (WidgetTester tester) async {
+          await pumpFlow(
+            tester,
+            surfaceSize: spec.size,
+            wrapWithNavigationBar: spec.withNavBar,
+          );
+          expect(tester.takeException(), isNull);
 
-        await tapWithScroll(tester, find.byKey(const Key('course_full')));
-        await tapWithScroll(tester, find.byKey(const Key('btn_start_workout')));
-        expect(tester.takeException(), isNull);
+          await tapWithScroll(tester, find.byKey(const Key('course_full')));
+          await tapWithScroll(
+            tester,
+            find.byKey(const Key('btn_start_workout')),
+          );
+          expect(tester.takeException(), isNull);
 
-        // Open 5-item swap sheet and verify no overflow
-        await tester.tap(find.byKey(const Key('btn_select_exercise')));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        expect(find.byKey(const Key('swap_exercise_option_4')), findsOneWidget);
+          // Open 5-item swap sheet and verify no overflow
+          await tester.tap(find.byKey(const Key('btn_select_exercise')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const Key('swap_exercise_option_4')),
+            findsOneWidget,
+          );
 
-        await tester.tap(find.byKey(const Key('swap_exercise_option_1')));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
+          await tester.tap(find.byKey(const Key('swap_exercise_option_1')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
 
-        // Tap through 5 exercises ('開始' + 5x '次へ') -> A3
-        for (var i = 0; i < 6; i++) {
-          await tapWithScroll(tester, find.byKey(const Key('btn_next_workout')));
-        }
-        expect(find.byType(ReviewScreen), findsOneWidget);
-        expect(tester.takeException(), isNull);
+          // Tap through 5 exercises ('開始' + 5x '次へ') -> A3
+          for (var i = 0; i < 6; i++) {
+            await tapWithScroll(
+              tester,
+              find.byKey(const Key('btn_next_workout')),
+            );
+          }
+          expect(find.byType(ReviewScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
 
-        await tapWithScroll(tester, find.byKey(const Key('feedback_too_hard')));
-        await tapWithScroll(tester, find.byKey(const Key('btn_finish_workout')));
-        expect(find.byType(TrainingPreScreen), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
+          await tapWithScroll(
+            tester,
+            find.byKey(const Key('feedback_too_hard')),
+          );
+          await tapWithScroll(
+            tester,
+            find.byKey(const Key('btn_finish_workout')),
+          );
+          expect(find.byType(TrainingPreScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   });
 

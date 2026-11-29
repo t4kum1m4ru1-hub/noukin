@@ -443,6 +443,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
                               onDown: () => controller.adjustSets(-1),
                               onUp: () => controller.adjustSets(1),
                             ),
+                            _buildVoiceVolumeCard(controller),
                           ],
                         ),
                       ),
@@ -709,6 +710,81 @@ class _TrainingScreenState extends State<TrainingScreen> {
                 backgroundColor: AppColors.surfaceVariant,
                 foregroundColor: valueColor,
                 minimumSize: const Size(44, 44),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVoiceVolumeCard(TrainingSessionController controller) {
+    final volume = controller.voiceVolume;
+    final percent = (volume * 100).round();
+    final isMuted = controller.isVoiceMuted;
+
+    return Card(
+      key: const Key('card_voice_volume'),
+      color: AppColors.surface,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  isMuted ? Icons.volume_off : Icons.volume_up,
+                  size: 18,
+                  color: isMuted
+                      ? AppColors.textTertiary
+                      : AppColors.textSecondary,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    '音声ガイドの音量',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                Text(
+                  '$percent%',
+                  key: const Key('voice_volume_percent'),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: isMuted
+                        ? AppColors.textTertiary
+                        : AppColors.tealAccent,
+                  ),
+                ),
+              ],
+            ),
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                activeTrackColor: AppColors.tealAccent,
+                inactiveTrackColor: AppColors.trackInactive,
+                thumbColor: AppColors.tealAccent,
+                overlayColor: AppColors.tealAccent.withValues(alpha: 0.2),
+                trackHeight: 4,
+              ),
+              child: Slider(
+                key: const Key('slider_voice_volume'),
+                value: volume,
+                min: 0.0,
+                max: 1.0,
+                divisions: 20,
+                onChanged: controller.setVoiceVolume,
               ),
             ),
           ],

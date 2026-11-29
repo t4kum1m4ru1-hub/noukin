@@ -170,15 +170,18 @@ class FlutterTtsService implements TtsService {
   bool _isInitialized = false;
   bool _isSpeaking = false;
   bool _isDucked = false;
+  double _volume;
   Completer<void>? _cancelCompleter;
   Completer<void>? _utteranceCompleter;
 
   FlutterTtsService({
     FlutterTts? tts,
     AudioDuckingController? duckingController,
+    double initialVolume = 0.8,
   }) : _flutterTts = tts ?? FlutterTts(),
        _duckingController =
-           duckingController ?? AudioSessionDuckingController();
+           duckingController ?? AudioSessionDuckingController(),
+       _volume = initialVolume.clamp(0.0, 1.0);
 
   void _completeUtterance() {
     final completer = _utteranceCompleter;
@@ -196,7 +199,7 @@ class FlutterTtsService implements TtsService {
 
       await _flutterTts.setLanguage('ja-JP');
       await _flutterTts.setSpeechRate(0.5);
-      await _flutterTts.setVolume(1.0);
+      await _flutterTts.setVolume(_volume);
       await _flutterTts.setPitch(1.0);
       await _flutterTts.awaitSpeakCompletion(false);
 
@@ -269,6 +272,9 @@ class FlutterTtsService implements TtsService {
 
   @override
   Future<void> speak(String text) async {
+    if (_volume <= 0.0) {
+      return;
+    }
     try {
       if (!_isInitialized) {
         await initialize();
@@ -305,6 +311,9 @@ class FlutterTtsService implements TtsService {
 
   @override
   Future<void> speakAndWait(String text) async {
+    if (_volume <= 0.0) {
+      return;
+    }
     final completer = Completer<void>();
     await speak(text);
     if (!_isSpeaking) {
@@ -335,8 +344,15 @@ class FlutterTtsService implements TtsService {
 
   @override
   Future<void> setVolume(double volume) async {
+    _volume = volume.isFinite ? volume.clamp(0.0, 1.0) : 0.8;
+    if (_volume <= 0.0) {
+      if (_isSpeaking || _isDucked) {
+        await stop();
+      }
+      return;
+    }
     try {
-      await _flutterTts.setVolume(volume.clamp(0.0, 1.0));
+      await _flutterTts.setVolume(_volume);
     } on MissingPluginException {
       // テスト環境や非プラグイン環境では無視
     } catch (e) {
@@ -350,7 +366,7 @@ class FakeTtsService implements TtsService {
   final List<String> spokenHistory = <String>[];
   bool isInitialized = false;
   int stopCallCount = 0;
-  double currentVolume = 1.0;
+  double currentVolume = 0.8;
 
   String? get lastSpoken => spokenHistory.isNotEmpty ? spokenHistory.last : null;
   int get speakCount => spokenHistory.length;
@@ -363,7 +379,10 @@ class FakeTtsService implements TtsService {
   @override
   Future<void> speak(String text) async {
     if (!isInitialized) {
-      await initialize();
+      isInitialized = true;
+    }
+    if (currentVolume <= 0.0) {
+      return;
     }
     spokenHistory.add(text);
   }

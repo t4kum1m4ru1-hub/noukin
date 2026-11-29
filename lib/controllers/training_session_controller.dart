@@ -42,6 +42,7 @@ class TrainingSessionController extends ChangeNotifier {
   final VoidCallback? onWorkoutCompleted;
   final TtsService? ttsService;
   final SoundEffectService? soundEffectService;
+  final ValueChanged<double>? onVoiceVolumeChanged;
 
   late final List<PrescribedExercise> _exercises;
   int _currentIndex = 0;
@@ -49,6 +50,7 @@ class TrainingSessionController extends ChangeNotifier {
   TrainingMode _mode = TrainingMode.normal;
   AdjustmentTarget _selectedTarget = AdjustmentTarget.exercise;
   int _candidateExerciseIndex = 0;
+  double _voiceVolume;
   Timer? _debounceTimer;
   Timer? _framePumpTimer;
 
@@ -57,9 +59,18 @@ class TrainingSessionController extends ChangeNotifier {
     this.onWorkoutCompleted,
     this.ttsService,
     this.soundEffectService,
-  }) : _exercises = menuResult.exercises
+    double initialVoiceVolume = 0.8,
+    this.onVoiceVolumeChanged,
+  }) : _voiceVolume = _clampVolume(initialVoiceVolume),
+       _exercises = menuResult.exercises
            .map(_sanitizeExercise)
            .toList(growable: true);
+
+  static double _clampVolume(double volume) {
+    if (!volume.isFinite) return 0.8;
+    final clamped = volume.clamp(0.0, 1.0);
+    return double.parse(clamped.toStringAsFixed(2));
+  }
 
   static PrescribedExercise _sanitizeExercise(PrescribedExercise exercise) {
     final sanitizedWeight =
@@ -91,6 +102,8 @@ class TrainingSessionController extends ChangeNotifier {
     VoidCallback? onWorkoutCompleted,
     TtsService? ttsService,
     SoundEffectService? soundEffectService,
+    double initialVoiceVolume = 0.8,
+    ValueChanged<double>? onVoiceVolumeChanged,
   }) {
     return TrainingSessionController(
       menuResult: MenuGenerationResult(
@@ -105,6 +118,8 @@ class TrainingSessionController extends ChangeNotifier {
       onWorkoutCompleted: onWorkoutCompleted,
       ttsService: ttsService,
       soundEffectService: soundEffectService,
+      initialVoiceVolume: initialVoiceVolume,
+      onVoiceVolumeChanged: onVoiceVolumeChanged,
     );
   }
 
@@ -120,6 +135,28 @@ class TrainingSessionController extends ChangeNotifier {
   TrainingMode get mode => _mode;
   AdjustmentTarget get selectedTarget => _selectedTarget;
   bool get hasPendingDebounce => _debounceTimer?.isActive ?? false;
+  double get voiceVolume => _voiceVolume;
+  bool get isVoiceMuted => _voiceVolume <= 0.0;
+
+  /// 音声ガイド音量を変更する（0.0 の場合は即座に読み上げ停止＆ダッキング解除）
+  void setVoiceVolume(double volume) {
+    final next = _clampVolume(volume);
+    if (_voiceVolume == next) return;
+    _voiceVolume = next;
+    notifyListeners();
+    onVoiceVolumeChanged?.call(next);
+
+    final service = ttsService;
+    if (service != null) {
+      unawaited(service.setVolume(next));
+      if (next <= 0.0) {
+        _cancelDebounce();
+        unawaited(service.stop());
+      }
+    } else if (next <= 0.0) {
+      _cancelDebounce();
+    }
+  }
   bool get isLastExercise =>
       _exercises.isNotEmpty && _currentIndex >= _exercises.length - 1;
 
@@ -535,6 +572,7 @@ class TrainingSessionController extends ChangeNotifier {
   }
 
   void _playBeep() {
+    if (_voiceVolume <= 0.0) return;
     final service = soundEffectService;
     if (service != null) {
       unawaited(service.playBeep());
@@ -542,7 +580,7 @@ class TrainingSessionController extends ChangeNotifier {
   }
 
   void _speak(String text) {
-    if (text.isEmpty) return;
+    if (text.isEmpty || _voiceVolume <= 0.0) return;
     final service = ttsService;
     if (service != null) {
       unawaited(service.speak(text));

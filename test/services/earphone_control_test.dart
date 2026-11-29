@@ -9,8 +9,10 @@ import 'package:noukin/screens/review_screen.dart';
 import 'package:noukin/screens/training_flow_screen.dart';
 import 'package:noukin/screens/training_screen.dart';
 import 'package:noukin/services/earphone_audio_service.dart';
+import 'package:noukin/state/app_state.dart';
 import 'package:noukin/theme/app_colors.dart';
 import 'package:noukin/theme/app_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   const defaultProfile = UserProfile(
@@ -65,65 +67,72 @@ void main() {
       'KeyEventChannelDispatcher toggles Android key interception on register/unregister and routes onKeyEvent',
       (WidgetTester tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
-
-        final channelCalls = <MethodCall>[];
-        const channel = MethodChannel(kKeyEventsChannelName);
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, (call) async {
-              channelCalls.add(call);
-              return true;
-            });
-        addTearDown(() {
+        try {
+          final channelCalls = <MethodCall>[];
+          const channel = MethodChannel(kKeyEventsChannelName);
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-              .setMockMethodCallHandler(channel, null);
-        });
+              .setMockMethodCallHandler(channel, (call) async {
+                channelCalls.add(call);
+                return true;
+              });
+          addTearDown(() {
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+                .setMockMethodCallHandler(channel, null);
+          });
 
-        final received = <ButtonAction>[];
-        void listener(ButtonAction action) => received.add(action);
+          final received = <ButtonAction>[];
+          void listener(ButtonAction action) => received.add(action);
 
-        KeyEventChannelDispatcher.instance.registerListener(listener);
-        await tester.pump();
+          KeyEventChannelDispatcher.instance.registerListener(listener);
+          await tester.pump();
 
-        expect(
-          channelCalls.any(
-            (c) =>
-                c.method == 'setKeyInterceptionEnabled' && c.arguments == true,
-          ),
-          isTrue,
-        );
+          expect(
+            channelCalls.any(
+              (c) =>
+                  c.method == 'setKeyInterceptionEnabled' && c.arguments == true,
+            ),
+            isTrue,
+          );
 
-        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(
-              kKeyEventsChannelName,
-              const StandardMethodCodec().encodeMethodCall(
-                const MethodCall('onKeyEvent', 87),
-              ),
-              (_) {},
-            );
-        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(
-              kKeyEventsChannelName,
-              const StandardMethodCodec().encodeMethodCall(
-                const MethodCall('onKeyEvent', 79),
-              ),
-              (_) {},
-            );
-        expect(received, <ButtonAction>[
-          ButtonAction.mediaNext,
-          ButtonAction.headsetHook,
-        ]);
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                kKeyEventsChannelName,
+                const StandardMethodCodec().encodeMethodCall(
+                  const MethodCall('onKeyEvent', 87),
+                ),
+                (_) {},
+              );
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                kKeyEventsChannelName,
+                const StandardMethodCodec().encodeMethodCall(
+                  const MethodCall('onKeyEvent', 79),
+                ),
+                (_) {},
+              );
+          expect(received, <ButtonAction>[
+            ButtonAction.mediaNext,
+            ButtonAction.headsetHook,
+          ]);
 
-        channelCalls.clear();
-        KeyEventChannelDispatcher.instance.unregisterListener(listener);
-        await tester.pump();
-        expect(
-          channelCalls.any(
-            (c) =>
-                c.method == 'setKeyInterceptionEnabled' && c.arguments == false,
-          ),
-          isTrue,
-        );
+          channelCalls.clear();
+          KeyEventChannelDispatcher.instance.unregisterListener(listener);
+          await tester.pump();
+          expect(
+            channelCalls.any(
+              (c) =>
+                  c.method == 'setKeyInterceptionEnabled' &&
+                  c.arguments == false,
+            ),
+            isTrue,
+          );
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
       },
     );
   });
@@ -291,7 +300,7 @@ void main() {
 
   group('3. TrainingScreen UI highlights, keyboard shortcuts & Android lifecycle', () {
     testWidgets(
-      'highlights cards in adjustSelect/adjustValue without showing volume slider or media bar',
+      'highlights cards in adjustSelect/adjustValue and shows voice volume slider without media bar',
       (WidgetTester tester) async {
         final tts = FakeTtsService();
         final sfx = FakeSoundEffectService();
@@ -310,9 +319,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // UI remains free of slider and media bar
-        expect(find.byType(Slider), findsNothing);
-        expect(find.byKey(const Key('card_volume')), findsNothing);
+        // Voice volume slider is visible and media control bar remains absent
+        expect(find.byKey(const Key('card_voice_volume')), findsOneWidget);
+        expect(find.byKey(const Key('slider_voice_volume')), findsOneWidget);
         expect(find.byKey(const Key('media_control_bar')), findsNothing);
 
         // Press ArrowRight -> adjustSelect (exercise)
@@ -354,7 +363,7 @@ void main() {
       'TrainingFlowScreen disables Android key interception on ReviewScreen and keeps it disabled on A1',
       (WidgetTester tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        try {
 
         final interceptionLog = <bool>[];
         const channel = MethodChannel(kKeyEventsChannelName);
@@ -433,6 +442,84 @@ void main() {
 
         expect(find.byType(ReviewScreen), findsNothing);
         expect(interceptionLog.last, isFalse);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      },
+    );
+
+    test('FlutterTtsService skips speech and audio ducking when volume is 0.0', () async {
+      final ducking = FakeAudioDuckingController();
+      final tts = FlutterTtsService(
+        duckingController: ducking,
+        initialVolume: 0.0,
+      );
+
+      await tts.speak('ベンチプレス、60キロ');
+      await tts.speakAndWait('次へ');
+      expect(ducking.events.contains('requestDucking'), isFalse);
+      expect(ducking.isCurrentlyDucked, isFalse);
+    });
+
+    testWidgets(
+      'TrainingScreen displays voice volume slider (default 80%), mutes TTS & beep at 0%, and persists volume in AppState',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final appState = AppState(clock: () => DateTime(2026, 11, 29, 15, 0));
+        await appState.initialize();
+        expect(appState.voiceGuideVolume, closeTo(0.8, 1e-6));
+
+        final tts = FakeTtsService();
+        final sfx = FakeSoundEffectService();
+        final controller = TrainingSessionController.fromExercises(
+          exercises: sampleExercises(),
+          ttsService: tts,
+          soundEffectService: sfx,
+          initialVoiceVolume: appState.voiceGuideVolume,
+          onVoiceVolumeChanged: appState.setVoiceGuideVolume,
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark,
+            home: TrainingScreen(controller: controller),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('card_voice_volume')), findsOneWidget);
+        expect(find.byKey(const Key('slider_voice_volume')), findsOneWidget);
+        expect(find.text('音声ガイドの音量'), findsOneWidget);
+        expect(find.text('80%'), findsOneWidget);
+
+        // Set volume to 0% via slider callback
+        final slider = tester.widget<Slider>(
+          find.byKey(const Key('slider_voice_volume')),
+        );
+        slider.onChanged?.call(0.0);
+        await tester.pumpAndSettle();
+
+        expect(find.text('0%'), findsOneWidget);
+        expect(controller.isVoiceMuted, isTrue);
+        expect(tts.stopCallCount, greaterThanOrEqualTo(1));
+        expect(appState.voiceGuideVolume, closeTo(0.0, 1e-6));
+
+        // When muted at 0%, starting workout and adjusting weight must not speak or beep
+        tts.clear();
+        sfx.clear();
+        controller.advanceOrComplete();
+        controller.handleButtonAction(ButtonAction.mediaPlayPause);
+        controller.handleButtonAction(ButtonAction.volumeUp);
+        await tester.pumpAndSettle();
+
+        expect(tts.speakCount, 0);
+        expect(sfx.beepCount, 0);
+
+        // Verify persistence across AppState re-initialization
+        final reloaded = AppState(clock: () => DateTime(2026, 11, 29, 15, 5));
+        await reloaded.initialize();
+        expect(reloaded.voiceGuideVolume, closeTo(0.0, 1e-6));
       },
     );
   });

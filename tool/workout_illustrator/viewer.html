@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Noukin Workout Illustrator</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #ffffff;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        object-fit: contain;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" width="3072" height="2048"></canvas>
+    <script type="module">
+      import * as THREE from '/vendor/three/build/three.module.js';
+      import { createPalette } from '/src/materials.mjs';
+      import { CharacterRig } from '/src/rig/character_rig.mjs';
+      import { createStudio } from '/src/studio.mjs';
+      import { EXERCISES, findExercise } from '/src/exercises/index.mjs';
+
+      const params = new URLSearchParams(window.location.search);
+      const batch = params.get('batch') === '1';
+      const onlyRaw = params.get('only');
+      const single = params.get('exercise');
+
+      const canvas = document.getElementById('stage');
+      const studio = createStudio(canvas, 3072, 2048);
+
+      function renderOne(ex) {
+        const palette = createPalette();
+        const rig = new CharacterRig(palette);
+        const built = ex.buildScene(rig, palette);
+
+        studio.scene.add(built.root);
+        studio.populateAutoAO(built.root, built.extraFloorDecals || []);
+        studio.frameCameraToSubject(built.root, built.camera);
+        studio.render();
+
+        return {
+          slug: ex.meta.slug,
+          outputFilename: ex.meta.outputFilename,
+          cleanup: () => {
+            studio.scene.remove(built.root);
+            const geometries = new Set();
+            const materials = new Set();
+            built.root.traverse((obj) => {
+              if (obj.geometry) geometries.add(obj.geometry);
+              if (obj.material) {
+                if (Array.isArray(obj.material)) {
+                  obj.material.forEach((m) => materials.add(m));
+                } else {
+                  materials.add(obj.material);
+                }
+              }
+              if (typeof obj.dispose === 'function') obj.dispose();
+            });
+            for (const g of geometries) g.dispose();
+            for (const m of materials) m.dispose();
+          },
+        };
+      }
+
+      async function run() {
+        try {
+          if (batch) {
+            const list = onlyRaw
+              ? onlyRaw
+                  .split(',')
+                  .map((s) => findExercise(s.trim()))
+                  .filter(Boolean)
+              : EXERCISES;
+
+            for (const ex of list) {
+              const info = renderOne(ex);
+              const dataUrl = canvas.toDataURL('image/png');
+              info.cleanup();
+
+              const res = await fetch('/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  slug: info.slug,
+                  outputFilename: info.outputFilename,
+                  dataUrl,
+                }),
+              });
+              if (!res.ok) {
+                const txt = await res.text();
+                throw new Error(`Save failed for ${info.slug}: ${txt}`);
+              }
+            }
+
+            await fetch('/done', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ok: true, count: list.length }),
+            });
+          } else {
+            const ex = single ? findExercise(single) : EXERCISES[0];
+            if (!ex) throw new Error(`Unknown exercise: ${single}`);
+            renderOne(ex);
+          }
+        } catch (err) {
+          console.error(err);
+          await fetch('/error', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ error: String(err && err.stack ? err.stack : err) }),
+          });
+        }
+      }
+
+      run();
+    </script>
+  </body>
+</html>

@@ -10,6 +10,7 @@ import '../engine/workout_menu_generator.dart';
 import '../models/models.dart';
 import '../screens/training_flow_screen.dart';
 import '../services/auth_service.dart';
+import '../services/local_storage_service.dart';
 import '../services/workout_repository.dart';
 
 /// アプリ全体の状態（プロファイル・54筋肉状態・29マシン履歴・セッション履歴・認証）を統合管理する ChangeNotifier
@@ -24,6 +25,7 @@ class AppState extends ChangeNotifier {
   static const int maxValidBirthYear = 2025;
   static const double minValidBodyWeightKg = 20.0;
   static const double maxValidBodyWeightKg = 300.0;
+  static const double defaultVoiceGuideVolume = 0.8;
 
   AuthService? _authService;
   WorkoutRepository? _repository;
@@ -46,6 +48,7 @@ class AppState extends ChangeNotifier {
       .map((m) => m.id)
       .toSet();
   Gym? _selectedGym;
+  double _voiceGuideVolume = defaultVoiceGuideVolume;
 
   AppState({
     AuthService? authService,
@@ -84,6 +87,7 @@ class AppState extends ChangeNotifier {
   Set<String> get availableMachineIds =>
       Set<String>.unmodifiable(_availableMachineIds);
   Gym? get selectedGym => _selectedGym;
+  double get voiceGuideVolume => _voiceGuideVolume;
 
   WorkoutFeedback? get lastWorkoutFeedback =>
       _sessionHistory.isNotEmpty ? _sessionHistory.last.feedback : null;
@@ -146,6 +150,13 @@ class AppState extends ChangeNotifier {
       final loadedCount = await repo.loadSessionCount();
       final loadedMachineIds = await repo.loadAvailableMachineIds();
       final loadedSelectedGym = await repo.loadSelectedGym();
+      final prefs = await SharedPreferences.getInstance();
+      final rawVolume = LocalStorageService(prefs).readDouble(
+        LocalStorageKeys.voiceGuideVolume,
+      );
+      final effectiveVolume = _clampVoiceVolume(
+        rawVolume ?? defaultVoiceGuideVolume,
+      );
 
       final validMasterIds = MasterData.machines.map((m) => m.id).toSet();
       final sanitizedMachineIds = loadedMachineIds == null
@@ -170,6 +181,7 @@ class AppState extends ChangeNotifier {
       _sessionCount = loadedCount <= 0 ? 1 : loadedCount;
       _availableMachineIds = effectiveMachineIds;
       _selectedGym = loadedSelectedGym;
+      _voiceGuideVolume = effectiveVolume;
       _isInitialized = true;
       notifyListeners();
     } catch (_) {
@@ -578,6 +590,26 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await repo.saveAvailableMachineIds(_availableMachineIds);
     return updated;
+  }
+
+  static double _clampVoiceVolume(double value) {
+    if (!value.isFinite) return defaultVoiceGuideVolume;
+    final clamped = value.clamp(0.0, 1.0);
+    return double.parse(clamped.toStringAsFixed(2));
+  }
+
+  /// 音声ガイド音量を更新・永続化する（0.0〜1.0）
+  Future<void> setVoiceGuideVolume(double volume) async {
+    final nextVolume = _clampVoiceVolume(volume);
+    if (_voiceGuideVolume == nextVolume) return;
+    _voiceGuideVolume = nextVolume;
+    notifyListeners();
+
+    final prefs = await SharedPreferences.getInstance();
+    await LocalStorageService(prefs).writeDouble(
+      LocalStorageKeys.voiceGuideVolume,
+      nextVolume,
+    );
   }
 
   /// Google OAuth（または未設定時のローカルフォールバック）でログインする

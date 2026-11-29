@@ -103,6 +103,8 @@ class _NoukinHomeShellState extends State<NoukinHomeShell> {
             machineHistory: widget.appState.machineHistory,
             availableMachineIds: widget.appState.availableMachineIds,
             sessionCount: widget.appState.sessionCount,
+            voiceGuideVolume: widget.appState.voiceGuideVolume,
+            onVoiceGuideVolumeChanged: widget.appState.setVoiceGuideVolume,
             clock: widget.appState.now,
             generator: widget.appState.generator,
             onMenuGenerated: widget.appState.recordGeneratedMenu,

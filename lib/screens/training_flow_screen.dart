@@ -38,6 +38,8 @@ class TrainingFlowScreen extends StatefulWidget {
   onWorkoutCompleted;
   final TtsService? ttsService;
   final SoundEffectService? soundEffectService;
+  final double voiceGuideVolume;
+  final ValueChanged<double>? onVoiceGuideVolumeChanged;
 
   const TrainingFlowScreen({
     super.key,
@@ -52,6 +54,8 @@ class TrainingFlowScreen extends StatefulWidget {
     this.onWorkoutCompleted,
     this.ttsService,
     this.soundEffectService,
+    this.voiceGuideVolume = 0.8,
+    this.onVoiceGuideVolumeChanged,
   });
 
   @override
@@ -94,6 +98,8 @@ class _TrainingFlowScreenState extends State<TrainingFlowScreen> {
         menuResult: menuResult,
         ttsService: widget.ttsService,
         soundEffectService: widget.soundEffectService,
+        voiceGuideVolume: widget.voiceGuideVolume,
+        onVoiceGuideVolumeChanged: widget.onVoiceGuideVolumeChanged,
         onCompleted: (a2Context, controller) => _openReviewScreen(
           a2Context: a2Context,
           flowRoute: flowRoute,
@@ -184,6 +190,8 @@ class _TrainingSessionRouteHost extends StatefulWidget {
   final MenuGenerationResult menuResult;
   final TtsService? ttsService;
   final SoundEffectService? soundEffectService;
+  final double voiceGuideVolume;
+  final ValueChanged<double>? onVoiceGuideVolumeChanged;
   final FutureOr<void> Function(
     BuildContext context,
     TrainingSessionController controller,
@@ -195,6 +203,8 @@ class _TrainingSessionRouteHost extends StatefulWidget {
     required this.onCompleted,
     this.ttsService,
     this.soundEffectService,
+    this.voiceGuideVolume = 0.8,
+    this.onVoiceGuideVolumeChanged,
   });
 
   @override
@@ -207,7 +217,10 @@ class _TrainingSessionRouteHostState extends State<_TrainingSessionRouteHost> {
       AudioSessionDuckingController();
   late final TtsService _ttsService =
       widget.ttsService ??
-      FlutterTtsService(duckingController: _duckingController);
+      FlutterTtsService(
+        duckingController: _duckingController,
+        initialVolume: widget.voiceGuideVolume,
+      );
   late final SoundEffectService _soundEffectService =
       widget.soundEffectService ??
       PlatformSoundEffectService(duckingController: _duckingController);
@@ -215,6 +228,8 @@ class _TrainingSessionRouteHostState extends State<_TrainingSessionRouteHost> {
     menuResult: widget.menuResult,
     ttsService: _ttsService,
     soundEffectService: _soundEffectService,
+    initialVoiceVolume: widget.voiceGuideVolume,
+    onVoiceVolumeChanged: widget.onVoiceGuideVolumeChanged,
   );
 
   @override
