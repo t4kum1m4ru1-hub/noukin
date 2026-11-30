@@ -736,14 +736,14 @@ class _GymSearchSheetState extends State<_GymSearchSheet> {
                     ),
                     onChanged: (value) {
                       final trimmed = value.trim();
-                      setState(() {
-                        if (trimmed.isNotEmpty &&
-                            !_japaneseOnlyRegex.hasMatch(trimmed)) {
+                      if (trimmed.isNotEmpty &&
+                          !_japaneseOnlyRegex.hasMatch(trimmed)) {
+                        setState(() {
                           _errorText = 'カタカナ・ひらがな・漢字のみ入力できます';
-                        } else {
-                          _errorText = null;
-                        }
-                      });
+                        });
+                        return;
+                      }
+                      _runSearch(value);
                     },
                     onSubmitted: _runSearch,
                   ),

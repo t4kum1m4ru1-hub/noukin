@@ -604,5 +604,90 @@ void main() {
         expect(find.text('2026年11月'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'Settings saves profile with feedback, clears data, and deletes account with confirmation',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final appState = AppState();
+        await appState.initialize();
+        await appState.signInWithGoogle();
+        await appState.updateProfile(birthYear: 1990, bodyWeightKg: 72.5);
+        await appState.saveMachineSelection(
+          machineIds: <String>{'mac01', 'mac02'},
+        );
+
+        await tester.pumpWidget(NoukinApp(appState: appState));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('nav_tab_settings')));
+        await tester.pumpAndSettle();
+
+        // Save profile -> shows confirmation SnackBar
+        await tester.enterText(
+          find.byKey(const Key('birth_year_input')),
+          '1992',
+        );
+        await tester.enterText(
+          find.byKey(const Key('body_weight_input')),
+          '68.0',
+        );
+        await tester.tap(find.byKey(const Key('btn_save_profile')));
+        await tester.pumpAndSettle();
+        expect(find.text('プロフィールを保存しました'), findsOneWidget);
+        expect(appState.profile.birthYear, 1992);
+        expect(appState.profile.bodyWeightKg, 68.0);
+
+        // Clear data -> confirmation dialog -> resets profile & machines
+        await tester.tap(find.byKey(const Key('btn_clear_data')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('confirm_clear_data')));
+        await tester.pumpAndSettle();
+        expect(find.text('データを消去しました'), findsOneWidget);
+        expect(appState.profile.birthYear, 1995);
+        expect(appState.availableMachineIds.length, 29);
+        expect(appState.currentUser, isNotNull);
+
+        // Delete account -> confirmation dialog -> wipes data and signs out
+        await tester.tap(find.byKey(const Key('btn_delete_account')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('confirm_delete_account')));
+        await tester.pumpAndSettle();
+        expect(find.text('アカウントを消去しました'), findsOneWidget);
+        expect(appState.currentUser, isNull);
+        expect(find.byKey(const Key('btn_google_login')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Gym search shows partial-match results immediately as user types',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final appState = AppState();
+        await appState.initialize();
+        await appState.registerGym('エニタイム渋谷', <String>{'mac01', 'mac02'});
+        await appState.registerGym('ゴールドジム新宿', <String>{'mac03'});
+
+        await tester.pumpWidget(NoukinApp(appState: appState));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('nav_tab_settings')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_select_machines')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_search_gym')));
+        await tester.pumpAndSettle();
+
+        // Typing partial hiragana query immediately filters partial matches
+        await tester.enterText(find.byKey(const Key('gym_search_input')), '渋谷');
+        await tester.pumpAndSettle();
+        expect(find.text('エニタイム渋谷'), findsOneWidget);
+        expect(find.text('ゴールドジム新宿'), findsNothing);
+
+        await tester.enterText(find.byKey(const Key('gym_search_input')), 'えに');
+        await tester.pumpAndSettle();
+        expect(find.text('エニタイム渋谷'), findsOneWidget);
+      },
+    );
   });
 }

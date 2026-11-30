@@ -200,6 +200,17 @@ class _FakeSupabaseWorkoutGateway implements SupabaseWorkoutGateway {
       'selected_gym_id': gymId,
     };
   }
+
+  @override
+  Future<void> deleteUserData(String userId) async {
+    _checkError();
+    profileRow = null;
+    remoteSessionCount = null;
+    muscleStateRows.clear();
+    machineHistoryRows.clear();
+    workoutSessionRows.clear();
+    userMachineRows.clear();
+  }
 }
 
 void main() {

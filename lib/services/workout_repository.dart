@@ -32,6 +32,7 @@ abstract interface class WorkoutRepository {
   Future<Gym> updateGymMachines(String gymId, Set<String> machineIds);
   Future<Gym?> loadSelectedGym();
   Future<void> saveSelectedGymId(String? gymId);
+  Future<void> clearAllData();
 }
 
 /// SharedPreferences を用いたオフライン完結・破損耐性ローカルリポジトリ
@@ -306,6 +307,19 @@ class LocalWorkoutRepository implements WorkoutRepository {
     );
   }
 
+  static String _normalizeGymQuery(String input) {
+    final buffer = StringBuffer();
+    for (final rune in input.trim().runes) {
+      // ひらがな (U+3041..U+3096) をカタカナ (U+30A1..U+30F6) に正規化
+      if (rune >= 0x3041 && rune <= 0x3096) {
+        buffer.writeCharCode(rune + 0x60);
+      } else if (!RegExp(r'\s').hasMatch(String.fromCharCode(rune))) {
+        buffer.writeCharCode(rune);
+      }
+    }
+    return buffer.toString().toLowerCase();
+  }
+
   @override
   Future<List<Gym>> searchGyms(String query) async {
     final trimmed = query.trim();
@@ -313,7 +327,11 @@ class LocalWorkoutRepository implements WorkoutRepository {
     if (trimmed.isEmpty) {
       return gyms;
     }
-    return gyms.where((g) => g.name.contains(trimmed)).toList();
+    final normalizedQuery = _normalizeGymQuery(trimmed);
+    return gyms.where((g) {
+      if (g.name.contains(trimmed)) return true;
+      return _normalizeGymQuery(g.name).contains(normalizedQuery);
+    }).toList();
   }
 
   @override
@@ -373,6 +391,18 @@ class LocalWorkoutRepository implements WorkoutRepository {
     } else {
       await _storage.prefs.setString(LocalStorageKeys.selectedGymId, gymId);
     }
+  }
+
+  @override
+  Future<void> clearAllData() async {
+    await _storage.remove(LocalStorageKeys.userProfile);
+    await _storage.remove(LocalStorageKeys.muscleStates);
+    await _storage.remove(LocalStorageKeys.machineHistory);
+    await _storage.remove(LocalStorageKeys.sessionHistory);
+    await _storage.remove(LocalStorageKeys.sessionCount);
+    await _storage.remove(LocalStorageKeys.availableMachineIds);
+    await _storage.remove(LocalStorageKeys.selectedGymId);
+    await _storage.remove(LocalStorageKeys.voiceGuideVolume);
   }
 }
 

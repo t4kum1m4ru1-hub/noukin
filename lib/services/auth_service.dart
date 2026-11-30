@@ -13,6 +13,7 @@ abstract interface class AuthService {
   Future<AuthUser?> getCurrentUser();
   Future<AuthUser> signInWithGoogle();
   Future<void> signOut();
+  Future<void> deleteAccount();
   bool get isLocalFallbackMode;
 }
 
@@ -58,6 +59,11 @@ class LocalAuthService implements AuthService {
   @override
   Future<void> signOut() async {
     await _storage.remove(LocalStorageKeys.authUser);
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    await signOut();
   }
 }
 
@@ -176,6 +182,18 @@ class SupabaseAuthService implements AuthService {
   @override
   Future<void> signOut() async {
     await _auth.signOut();
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    if (SupabaseConfig.isInitialized) {
+      try {
+        await Supabase.instance.client.rpc<void>('delete_own_account');
+      } catch (_) {
+        // RPC未適用またはオフライン時もサインアウト処理は続行する
+      }
+    }
+    await signOut();
   }
 }
 

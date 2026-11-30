@@ -26,6 +26,7 @@ abstract interface class SupabaseWorkoutGateway {
   Future<List<Map<String, dynamic>>> fetchGymMachineRows(String gymId);
   Future<void> upsertGymMachineRows(List<Map<String, dynamic>> rows);
   Future<void> upsertSelectedGymId(String userId, String? gymId, DateTime updatedAt);
+  Future<void> deleteUserData(String userId);
 }
 
 class _PostgrestWorkoutGateway implements SupabaseWorkoutGateway {
@@ -185,6 +186,15 @@ class _PostgrestWorkoutGateway implements SupabaseWorkoutGateway {
       'selected_gym_id': gymId,
       'updated_at': updatedAt.toUtc().toIso8601String(),
     }, onConflict: 'user_id');
+  }
+
+  @override
+  Future<void> deleteUserData(String userId) async {
+    await _client.from('workout_sessions').delete().eq('user_id', userId);
+    await _client.from('muscle_states').delete().eq('user_id', userId);
+    await _client.from('machine_history').delete().eq('user_id', userId);
+    await _client.from('user_machines').delete().eq('user_id', userId);
+    await _client.from('user_profiles').delete().eq('user_id', userId);
   }
 }
 
@@ -751,14 +761,19 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
             ),
           );
         }
-        // ローカルキャッシュへも統合保存
+        // ローカルキャッシュへも統合保存し、ローカル限定の未同期ジムも含めて部分一致を返す
         final localGyms = await _localCache.loadAllGyms();
         final merged = <String, Gym>{
           for (final g in localGyms) g.id: g,
           for (final g in results) g.id: g,
         };
         await _localCache.saveAllGyms(merged.values.toList());
-        return results;
+        final localMatches = await _localCache.searchGyms(query);
+        final combinedById = <String, Gym>{
+          for (final g in localMatches) g.id: g,
+          for (final g in results) g.id: g,
+        };
+        return combinedById.values.toList();
       } catch (_) {
         // オフライン時はローカルキャッシュへフォールバック
       }
@@ -886,6 +901,20 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
         await gateway.upsertSelectedGymId(userId, gymId, _clock());
       } catch (_) {
         // オフライン時はローカル保存のみで継続
+      }
+    }
+  }
+
+  @override
+  Future<void> clearAllData() async {
+    await _localCache.clearAllData();
+    final userId = _resolveUserId();
+    final gateway = _resolveGateway();
+    if (userId != null && userId.isNotEmpty && gateway != null) {
+      try {
+        await gateway.deleteUserData(userId);
+      } catch (_) {
+        // オフライン時はローカル消去のみ完了させる
       }
     }
   }

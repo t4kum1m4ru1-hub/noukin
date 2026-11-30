@@ -90,6 +90,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   }
 
   Future<void> _handleSaveProfile() async {
+    FocusScope.of(context).unfocus();
     final rawYear = _birthYearController.text.trim();
     final parsedYear = int.tryParse(rawYear);
     final isValidYear =
@@ -117,12 +118,42 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     _birthYearController.text = targetYear.toString();
     _bodyWeightController.text = _formatBodyWeight(targetWeight);
 
-    await widget.appState.updateProfile(
-      gender: _selectedGender,
-      birthYear: targetYear,
-      experience: _selectedExperience,
-      bodyWeightKg: targetWeight,
-    );
+    try {
+      await widget.appState.updateProfile(
+        gender: _selectedGender,
+        birthYear: targetYear,
+        experience: _selectedExperience,
+        bodyWeightKg: targetWeight,
+      );
+      if (!mounted) return;
+      final message = (isValidYear && isValidWeight)
+          ? 'プロフィールを保存しました'
+          : '範囲外の値は前回の値に戻して保存しました';
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.surfaceVariant,
+            content: Text(
+              message,
+              style: const TextStyle(color: AppColors.textPrimary),
+            ),
+          ),
+        );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            backgroundColor: AppColors.error,
+            content: Text(
+              'プロフィールの保存に失敗しました',
+              style: TextStyle(color: AppColors.onError),
+            ),
+          ),
+        );
+    }
   }
 
   Future<void> _handleGoogleLogin() async {
@@ -172,6 +203,121 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     }
   }
 
+  Future<bool> _confirmDestructiveAction({
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required Key confirmKey,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: Text(
+          message,
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('キャンセル'),
+          ),
+          FilledButton(
+            key: confirmKey,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  Future<void> _handleClearData() async {
+    if (_isAuthBusy) return;
+    final confirmed = await _confirmDestructiveAction(
+      title: 'データ消去',
+      message: 'トレーニング履歴・部位設定・マシン設定・プロフィールを初期化します。この操作は取り消せません。',
+      confirmLabel: '消去する',
+      confirmKey: const Key('confirm_clear_data'),
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() {
+      _isAuthBusy = true;
+    });
+    try {
+      await widget.appState.clearAllData();
+      if (!mounted) return;
+      _syncFromProfile(widget.appState.profile, force: true);
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            backgroundColor: AppColors.surfaceVariant,
+            content: Text(
+              'データを消去しました',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
+          ),
+        );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isAuthBusy = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _handleDeleteAccount() async {
+    if (_isAuthBusy) return;
+    final confirmed = await _confirmDestructiveAction(
+      title: 'アカウント消去',
+      message: '全データを消去し、アカウントを削除してログアウトします。この操作は取り消せません。',
+      confirmLabel: '消去する',
+      confirmKey: const Key('confirm_delete_account'),
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() {
+      _isAuthBusy = true;
+    });
+    try {
+      await widget.appState.deleteAccount();
+      if (!mounted) return;
+      _syncFromProfile(widget.appState.profile, force: true);
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            backgroundColor: AppColors.surfaceVariant,
+            content: Text(
+              'アカウントを消去しました',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
+          ),
+        );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isAuthBusy = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = widget.appState.currentUser;
@@ -184,15 +330,17 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildMachineSelectionCard(context),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
                   _buildProfileCard(),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
                   _buildAuthCard(user, isLocalFallback),
+                  const SizedBox(height: 6),
+                  _buildDangerActionsRow(),
                 ],
               ),
             ),
@@ -297,7 +445,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Widget _buildProfileCard() {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
@@ -410,7 +558,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryAccent,
               foregroundColor: AppColors.onPrimaryAccent,
-              minimumSize: const Size.fromHeight(44),
+              minimumSize: const Size.fromHeight(40),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -525,7 +673,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Widget _buildAuthCard(AuthUser? user, bool isLocalFallback) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
@@ -588,6 +736,50 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 minimumSize: const Size.fromHeight(44),
               ),
             ),
+    );
+  }
+
+  Widget _buildDangerActionsRow() {
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton(
+            key: const Key('btn_clear_data'),
+            onPressed: _isAuthBusy ? null : _handleClearData,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.error,
+              side: const BorderSide(color: AppColors.border),
+              minimumSize: const Size(0, 38),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text(
+              'データ消去',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: OutlinedButton(
+            key: const Key('btn_delete_account'),
+            onPressed: _isAuthBusy ? null : _handleDeleteAccount,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.error,
+              side: const BorderSide(color: AppColors.border),
+              minimumSize: const Size(0, 38),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text(
+              'アカウント消去',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

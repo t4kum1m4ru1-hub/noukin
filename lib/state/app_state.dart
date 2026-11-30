@@ -628,4 +628,32 @@ class AppState extends ChangeNotifier {
     _currentUser = null;
     notifyListeners();
   }
+
+  /// トレーニング履歴・筋肉状態・マシン設定・プロファイルをすべて初期化する
+  Future<void> clearAllData() async {
+    final repo = await _ensureRepository();
+    await repo.clearAllData();
+
+    _profile = const UserProfile();
+    _muscleStates = MasterData.defaultMuscleStates(
+      TrainingPurpose.bodyMakeMale,
+    );
+    _machineHistory = MasterData.defaultMachineHistory();
+    _sessionHistory = const <WorkoutSessionRecord>[];
+    _sessionCount = 1;
+    _lastMenuResult = null;
+    _availableMachineIds = MasterData.machines.map((m) => m.id).toSet();
+    _selectedGym = null;
+    _voiceGuideVolume = defaultVoiceGuideVolume;
+    notifyListeners();
+  }
+
+  /// 全データを消去し、認証アカウントも削除してログアウトする
+  Future<void> deleteAccount() async {
+    await clearAllData();
+    final auth = await _ensureAuthService();
+    await auth.deleteAccount();
+    _currentUser = null;
+    notifyListeners();
+  }
 }
