@@ -149,7 +149,9 @@ class SupabaseAuthService implements AuthService {
     );
 
     try {
-      final targetRedirect = kIsWeb ? null : _redirectTo;
+      final targetRedirect = kIsWeb
+          ? '${Uri.base.origin}${Uri.base.path}'
+          : _redirectTo;
       final launched = _oauthLauncherOverride != null
           ? await _oauthLauncherOverride(OAuthProvider.google, targetRedirect)
           : await _auth.signInWithOAuth(
