@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'screens/custom_settings_screen.dart';
 import 'screens/profile_settings_screen.dart';
+import 'screens/records_screen.dart';
 import 'screens/training_flow_screen.dart';
 import 'state/app_state.dart';
 import 'theme/app_colors.dart';
@@ -110,39 +111,75 @@ class _NoukinHomeShellState extends State<NoukinHomeShell> {
             onMenuGenerated: widget.appState.recordGeneratedMenu,
             onWorkoutCompleted: widget.appState.completeWorkout,
           ),
+          RecordsScreen(appState: widget.appState),
           CustomSettingsScreen(appState: widget.appState),
           ProfileSettingsScreen(appState: widget.appState),
         ];
 
-        return Scaffold(
-          backgroundColor: AppColors.background,
-          body: IndexedStack(index: _selectedIndex, children: pages),
-          bottomNavigationBar: NavigationBar(
-            backgroundColor: AppColors.surface,
-            indicatorColor: AppColors.highlightSelectedSurface,
-            selectedIndex: _selectedIndex,
-            onDestinationSelected: (index) {
-              setState(() {
-                _selectedIndex = index;
-              });
-            },
-            destinations: const <NavigationDestination>[
-              NavigationDestination(
-                key: Key('nav_tab_training'),
-                icon: Icon(Icons.fitness_center),
-                label: 'トレーニング',
+        return ColoredBox(
+          color: AppColors.surface,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      blurRadius: 20,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Scaffold(
+                  backgroundColor: AppColors.background,
+                  body: IndexedStack(index: _selectedIndex, children: pages),
+                  bottomNavigationBar: Container(
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: AppColors.border, width: 1),
+                      ),
+                    ),
+                    child: NavigationBar(
+                      backgroundColor: AppColors.background.withValues(
+                        alpha: 0.92,
+                      ),
+                      elevation: 0,
+                      indicatorColor: AppColors.highlightSelectedSurface,
+                      selectedIndex: _selectedIndex,
+                      onDestinationSelected: (index) {
+                        setState(() {
+                          _selectedIndex = index;
+                        });
+                      },
+                      destinations: const <NavigationDestination>[
+                        NavigationDestination(
+                          key: Key('nav_tab_training'),
+                          icon: Icon(Icons.fitness_center),
+                          label: 'トレーニング',
+                        ),
+                        NavigationDestination(
+                          key: Key('nav_tab_records'),
+                          icon: Icon(Icons.calendar_month),
+                          label: '記録',
+                        ),
+                        NavigationDestination(
+                          key: Key('nav_tab_custom'),
+                          icon: Icon(Icons.tune),
+                          label: 'カスタム',
+                        ),
+                        NavigationDestination(
+                          key: Key('nav_tab_settings'),
+                          icon: Icon(Icons.settings),
+                          label: '設定',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              NavigationDestination(
-                key: Key('nav_tab_custom'),
-                icon: Icon(Icons.tune),
-                label: 'カスタム',
-              ),
-              NavigationDestination(
-                key: Key('nav_tab_settings'),
-                icon: Icon(Icons.settings),
-                label: '設定',
-              ),
-            ],
+            ),
           ),
         );
       },

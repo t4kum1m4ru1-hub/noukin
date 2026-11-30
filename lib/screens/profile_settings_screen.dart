@@ -179,32 +179,19 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        centerTitle: true,
-        title: const Text(
-          'のう筋（Noukin） — 設定',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-      ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildMachineSelectionCard(context),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
                   _buildProfileCard(),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 10),
                   _buildAuthCard(user, isLocalFallback),
                 ],
               ),
@@ -239,39 +226,37 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           );
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
               const Icon(
                 Icons.fitness_center,
                 color: AppColors.tealAccent,
-                size: 20,
+                size: 18,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'マシンを選択',
+                      'マシン',
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 14,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      selectedGym != null
-                          ? '選択中のジム: ${selectedGym.name}'
-                          : '利用するジムにある機材を設定します',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: selectedGym != null
-                            ? AppColors.tealAccent
-                            : AppColors.textSecondary,
+                    if (selectedGym != null)
+                      Text(
+                        selectedGym.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.tealAccent,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -312,7 +297,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Widget _buildProfileCard() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
@@ -321,99 +306,118 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          const Text(
+            '性別',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          _buildGenderSelector(),
+          const SizedBox(height: 10),
+          Row(
             children: [
-              Icon(Icons.person_outline, color: AppColors.tealAccent, size: 20),
-              SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  'ユーザープロファイル',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      '誕生年',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      key: const Key('birth_year_input'),
+                      controller: _birthYearController,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                      ),
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        hintText: '1995',
+                        suffixText: '年',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      '体重',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      key: const Key('body_weight_input'),
+                      controller: _bodyWeightController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                      ),
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        hintText: '65.0',
+                        suffixText: 'kg',
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           const Text(
-            '性別',
+            '経験',
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: FontWeight.bold,
               color: AppColors.textSecondary,
             ),
           ),
-          const SizedBox(height: 8),
-          _buildGenderSelector(),
-          const SizedBox(height: 16),
-          const Text(
-            '誕生年（西暦4桁）',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            key: const Key('birth_year_input'),
-            controller: _birthYearController,
-            keyboardType: TextInputType.number,
-            style: const TextStyle(color: AppColors.textPrimary),
-            decoration: const InputDecoration(
-              hintText: '例: 1995',
-              suffixText: '年',
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            '経験レベル',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           _buildExperienceSelector(),
-          const SizedBox(height: 16),
-          const Text(
-            '体重（kg・初期推奨重量算出用）',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            key: const Key('body_weight_input'),
-            controller: _bodyWeightController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: const TextStyle(color: AppColors.textPrimary),
-            decoration: const InputDecoration(
-              hintText: '例: 65.0',
-              suffixText: 'kg',
-            ),
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 12),
           ElevatedButton(
             key: const Key('btn_save_profile'),
             onPressed: _handleSaveProfile,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryAccent,
               foregroundColor: AppColors.onPrimaryAccent,
-              minimumSize: const Size.fromHeight(48),
+              minimumSize: const Size.fromHeight(44),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
             child: const Text(
-              'プロフィールを保存',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              '保存',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -489,7 +493,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -521,102 +525,56 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Widget _buildAuthCard(AuthUser? user, bool isLocalFallback) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.verified_user_outlined,
-                color: AppColors.tealAccent,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'アカウント認証（Google / Supabase Auth）',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceVariant,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Text(
-                  isLocalFallback ? 'ローカル保存モード' : 'Supabase クラウド連携',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.tealAccent,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (user != null) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceVariant,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'ログイン中: ${user.displayName ?? user.id}',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  if (user.email != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      user.email!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
+      child: user != null
+          ? Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user.displayName ?? user.id,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              key: const Key('btn_logout'),
-              onPressed: _isAuthBusy ? null : _handleLogout,
-              icon: const Icon(Icons.logout),
-              label: const Text('ログアウト'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.textPrimary,
-                side: const BorderSide(color: AppColors.border),
-                minimumSize: const Size.fromHeight(46),
-              ),
-            ),
-          ] else ...[
-            const Text(
-              'Googleアカウントでログインするとデータを連携・保護できます（未設定時はローカル認証にフォールバックします）。',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
+                      if (user.email != null)
+                        Text(
+                          user.email!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                OutlinedButton(
+                  key: const Key('btn_logout'),
+                  onPressed: _isAuthBusy ? null : _handleLogout,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                    side: const BorderSide(color: AppColors.border),
+                    minimumSize: const Size(0, 40),
+                  ),
+                  child: const Text('ログアウト'),
+                ),
+              ],
+            )
+          : ElevatedButton.icon(
               key: const Key('btn_google_login'),
               onPressed: _isAuthBusy ? null : _handleGoogleLogin,
               icon: const Icon(Icons.login),
@@ -627,12 +585,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.tealAccent,
                 foregroundColor: Colors.black,
-                minimumSize: const Size.fromHeight(48),
+                minimumSize: const Size.fromHeight(44),
               ),
             ),
-          ],
-        ],
-      ),
     );
   }
 }

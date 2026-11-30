@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -234,28 +233,42 @@ class _TrainingScreenState extends State<TrainingScreen> {
     final controller = widget.controller;
     final exercise = controller.displayedExerciseOrNull;
     if (exercise == null) {
-      return Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          backgroundColor: AppColors.surface,
-          elevation: 0,
-          centerTitle: true,
-          leading: IconButton(
-            key: const Key('training_back_button'),
-            icon: const Icon(Icons.arrow_back),
-            tooltip: 'メイン画面へ戻る',
-            onPressed:
-                widget.onBackPressed ?? () => Navigator.of(context).pop(),
-          ),
-          title: const Text(
-            'トレーニング',
-            style: TextStyle(color: AppColors.textPrimary),
-          ),
-        ),
-        body: const Center(
-          child: Text(
-            '実施可能な種目がありません。',
-            style: TextStyle(color: AppColors.textSecondary),
+      return ColoredBox(
+        color: AppColors.surface,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Scaffold(
+              backgroundColor: AppColors.background,
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          key: const Key('training_back_button'),
+                          icon: const Icon(Icons.arrow_back),
+                          tooltip: 'メイン画面へ戻る',
+                          onPressed:
+                              widget.onBackPressed ??
+                              () => Navigator.of(context).pop(),
+                        ),
+                      ),
+                    ),
+                    const Expanded(
+                      child: Center(
+                        child: Text(
+                          '実施可能な種目がありません。',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -273,96 +286,112 @@ class _TrainingScreenState extends State<TrainingScreen> {
       focusNode: _keyboardFocusNode,
       autofocus: true,
       onKeyEvent: _handleKeyboardEvent,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          backgroundColor: AppColors.surface,
-          elevation: 0,
-          centerTitle: true,
-          leading: IconButton(
-            key: const Key('training_back_button'),
-            icon: const Icon(Icons.arrow_back),
-            tooltip: 'メイン画面へ戻る',
-            onPressed: widget.onBackPressed ?? () => Navigator.of(context).pop(),
-          ),
-          title: GestureDetector(
-            key: const Key('btn_select_exercise'),
-            onTap: _showExerciseSwapBottomSheet,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: isExerciseEditingInC
-                    ? AppColors.primaryAccent.withAlpha(45)
-                    : (isExerciseSelectedInB
-                          ? AppColors.tealAccent.withAlpha(35)
-                          : Colors.transparent),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isExerciseEditingInC
-                      ? AppColors.primaryAccent
-                      : (isExerciseSelectedInB
-                            ? AppColors.tealAccent
-                            : Colors.transparent),
-                  width: (isExerciseEditingInC || isExerciseSelectedInB)
-                      ? 2.0
-                      : 1.0,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      exercise.machine.name,
-                      key: const Key('exercise_title'),
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: isExerciseEditingInC ? 24 : 22,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.1,
-                        color: isExerciseEditingInC
-                            ? AppColors.primaryAccent
-                            : (isExerciseSelectedInB
-                                  ? AppColors.tealAccent
-                                  : AppColors.textPrimary),
+      child: ColoredBox(
+        color: AppColors.surface,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Scaffold(
+              backgroundColor: AppColors.background,
+              body: SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 16, 4),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            key: const Key('training_back_button'),
+                            icon: const Icon(Icons.arrow_back),
+                            tooltip: 'メイン画面へ戻る',
+                            onPressed:
+                                widget.onBackPressed ??
+                                () => Navigator.of(context).pop(),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.center,
+                              child: GestureDetector(
+                                key: const Key('btn_select_exercise'),
+                                onTap: _showExerciseSwapBottomSheet,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isExerciseEditingInC
+                                        ? AppColors.primaryAccent.withAlpha(45)
+                                        : (isExerciseSelectedInB
+                                              ? AppColors.tealAccent
+                                                    .withAlpha(35)
+                                              : Colors.transparent),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isExerciseEditingInC
+                                          ? AppColors.primaryAccent
+                                          : (isExerciseSelectedInB
+                                                ? AppColors.tealAccent
+                                                : Colors.transparent),
+                                      width:
+                                          (isExerciseEditingInC ||
+                                              isExerciseSelectedInB)
+                                          ? 2.0
+                                          : 1.0,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          exercise.machine.name,
+                                          key: const Key('exercise_title'),
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize:
+                                                isExerciseEditingInC ? 22 : 20,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 0.8,
+                                            color: isExerciseEditingInC
+                                                ? AppColors.primaryAccent
+                                                : (isExerciseSelectedInB
+                                                      ? AppColors.tealAccent
+                                                      : AppColors.textPrimary),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.swap_horiz,
+                                        size: 18,
+                                        color: isExerciseEditingInC
+                                            ? AppColors.primaryAccent
+                                            : AppColors.textSecondary,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 40),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.swap_horiz,
-                    size: 18,
-                    color: isExerciseEditingInC
-                        ? AppColors.primaryAccent
-                        : AppColors.textSecondary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final isCompact = constraints.maxHeight < 600;
-              return SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16.0,
-                  vertical: 8.0,
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: math.max(0.0, constraints.maxHeight - 16),
-                  ),
-                  child: IntrinsicHeight(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 720),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildProgressBadge(controller, exercise),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final isCompact = constraints.maxHeight < 560;
+                          return Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildProgressBadge(controller, exercise),
                             Expanded(
                               child: Center(
                                 child: Padding(
@@ -387,7 +416,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
                             ),
                             _buildTargetMusclesBadge(exercise),
                             Padding(
-                              padding: const EdgeInsets.only(bottom: 10.0),
+                              padding: const EdgeInsets.only(bottom: 6.0),
                               child: ElevatedButton(
                                 key: const Key('btn_next_workout'),
                                 onPressed: _handlePrimaryAction,
@@ -446,15 +475,17 @@ class _TrainingScreenState extends State<TrainingScreen> {
                             _buildVoiceVolumeCard(controller),
                           ],
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ),
-              );
-            },
+              ],
+            ),
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 
@@ -470,29 +501,13 @@ class _TrainingScreenState extends State<TrainingScreen> {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.border),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
-            child: Text(
-              '種目 ${controller.progressText} ・ ${exercise.sets} セット',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: AppColors.tealAccent,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          const Text(
-            '本日のメニュー',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
+      child: Text(
+        '種目 ${controller.progressText} ・ ${exercise.sets} セット',
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.bold,
+          color: AppColors.tealAccent,
+        ),
       ),
     );
   }
@@ -650,24 +665,25 @@ class _TrainingScreenState extends State<TrainingScreen> {
     return Card(
       key: cardKey,
       color: cardColor,
-      margin: const EdgeInsets.symmetric(vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: 2),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: borderColor, width: borderWidth),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             IconButton.filledTonal(
               key: downKey,
-              icon: const Icon(Icons.remove),
+              icon: const Icon(Icons.remove, size: 18),
               onPressed: onDown,
               style: IconButton.styleFrom(
                 backgroundColor: AppColors.surfaceVariant,
                 foregroundColor: valueColor,
-                minimumSize: const Size(44, 44),
+                minimumSize: const Size(38, 38),
+                padding: EdgeInsets.zero,
               ),
             ),
             Flexible(
@@ -677,7 +693,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 12,
                       color: (isEditingInC || isSelectedInB)
                           ? AppColors.textPrimary
                           : AppColors.textSecondary,
@@ -686,13 +702,12 @@ class _TrainingScreenState extends State<TrainingScreen> {
                           : FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 2),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
                       valueText,
                       style: TextStyle(
-                        fontSize: isEditingInC ? 28 : 24,
+                        fontSize: isEditingInC ? 24 : 20,
                         fontWeight: FontWeight.bold,
                         color: valueColor,
                         letterSpacing: 0.5,
@@ -704,12 +719,13 @@ class _TrainingScreenState extends State<TrainingScreen> {
             ),
             IconButton.filledTonal(
               key: upKey,
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.add, size: 18),
               onPressed: onUp,
               style: IconButton.styleFrom(
                 backgroundColor: AppColors.surfaceVariant,
                 foregroundColor: valueColor,
-                minimumSize: const Size(44, 44),
+                minimumSize: const Size(38, 38),
+                padding: EdgeInsets.zero,
               ),
             ),
           ],
@@ -726,65 +742,59 @@ class _TrainingScreenState extends State<TrainingScreen> {
     return Card(
       key: const Key('card_voice_volume'),
       color: AppColors.surface,
-      margin: const EdgeInsets.symmetric(vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: 2),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: AppColors.border),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        child: Row(
           children: [
-            Row(
-              children: [
-                Icon(
-                  isMuted ? Icons.volume_off : Icons.volume_up,
-                  size: 18,
-                  color: isMuted
-                      ? AppColors.textTertiary
-                      : AppColors.textSecondary,
-                ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    '音声ガイドの音量',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                Text(
-                  '$percent%',
-                  key: const Key('voice_volume_percent'),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: isMuted
-                        ? AppColors.textTertiary
-                        : AppColors.tealAccent,
-                  ),
-                ),
-              ],
+            Icon(
+              isMuted ? Icons.volume_off : Icons.volume_up,
+              size: 18,
+              color: isMuted
+                  ? AppColors.textTertiary
+                  : AppColors.textSecondary,
             ),
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                activeTrackColor: AppColors.tealAccent,
-                inactiveTrackColor: AppColors.trackInactive,
-                thumbColor: AppColors.tealAccent,
-                overlayColor: AppColors.tealAccent.withValues(alpha: 0.2),
-                trackHeight: 4,
+            const SizedBox(width: 6),
+            const Text(
+              '音声',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w500,
               ),
-              child: Slider(
-                key: const Key('slider_voice_volume'),
-                value: volume,
-                min: 0.0,
-                max: 1.0,
-                divisions: 20,
-                onChanged: controller.setVoiceVolume,
+            ),
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  activeTrackColor: AppColors.tealAccent,
+                  inactiveTrackColor: AppColors.trackInactive,
+                  thumbColor: AppColors.tealAccent,
+                  overlayColor: AppColors.tealAccent.withValues(alpha: 0.2),
+                  trackHeight: 4,
+                ),
+                child: Slider(
+                  key: const Key('slider_voice_volume'),
+                  value: volume,
+                  min: 0.0,
+                  max: 1.0,
+                  divisions: 20,
+                  onChanged: controller.setVoiceVolume,
+                ),
+              ),
+            ),
+            Text(
+              '$percent%',
+              key: const Key('voice_volume_percent'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: isMuted
+                    ? AppColors.textTertiary
+                    : AppColors.tealAccent,
               ),
             ),
           ],

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -54,6 +53,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
         messenger?.hideCurrentSnackBar();
         messenger?.showSnackBar(
           const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.only(bottom: 76, left: 16, right: 16),
             backgroundColor: AppColors.error,
             content: Text(
               '保存に失敗しました。もう一度お試しください。',
@@ -70,112 +71,89 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final isFinishEnabled =
         _selectedFeedback != null && !_isSubmitting && !_hasSubmitted;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        centerTitle: true,
-        automaticallyImplyLeading: false,
-        title: const Text(
-          'レビューページ',
-          key: Key('review_page_title'),
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: math.max(0.0, constraints.maxHeight - 48.0),
-                ),
-                child: IntrinsicHeight(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 640),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Spacer(),
-                          const Center(
-                            child: Text(
-                              'レビューページ',
-                              key: Key('review_page_text'),
-                              style: TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          const Center(
-                            child: Text(
-                              'すべてのワークアウトが完了しました！',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 16,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          _buildFeedbackOption(
-                            optionKey: const Key('feedback_too_light'),
-                            feedback: WorkoutFeedback.tooLight,
-                          ),
-                          const SizedBox(height: 10),
-                          _buildFeedbackOption(
-                            optionKey: const Key('feedback_just_right'),
-                            feedback: WorkoutFeedback.justRight,
-                          ),
-                          const SizedBox(height: 10),
-                          _buildFeedbackOption(
-                            optionKey: const Key('feedback_too_hard'),
-                            feedback: WorkoutFeedback.tooHard,
-                          ),
-                          const Spacer(),
-                          const SizedBox(height: 16),
-                          ElevatedButton(
-                            key: const Key('btn_finish_workout'),
-                            onPressed: isFinishEnabled ? _handleSubmit : null,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primaryAccent,
-                              foregroundColor: AppColors.onPrimaryAccent,
-                              disabledBackgroundColor: AppColors.surfaceVariant,
-                              disabledForegroundColor: AppColors.textTertiary,
-                              minimumSize: const Size.fromHeight(52),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: const Text(
-                              'ワークアウトを終了',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
+    return ColoredBox(
+      color: AppColors.surface,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Scaffold(
+            backgroundColor: AppColors.background,
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Spacer(),
+                    const Center(
+                      child: Text(
+                        'レビューページ',
+                        key: Key('review_page_text'),
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    const Center(
+                      child: Text(
+                        'ワークアウト完了',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    _buildFeedbackOption(
+                      optionKey: const Key('feedback_too_light'),
+                      feedback: WorkoutFeedback.tooLight,
+                    ),
+                    const SizedBox(height: 10),
+                    _buildFeedbackOption(
+                      optionKey: const Key('feedback_just_right'),
+                      feedback: WorkoutFeedback.justRight,
+                    ),
+                    const SizedBox(height: 10),
+                    _buildFeedbackOption(
+                      optionKey: const Key('feedback_too_hard'),
+                      feedback: WorkoutFeedback.tooHard,
+                    ),
+                    const Spacer(),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      key: const Key('btn_finish_workout'),
+                      onPressed: isFinishEnabled ? _handleSubmit : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryAccent,
+                        foregroundColor: AppColors.onPrimaryAccent,
+                        disabledBackgroundColor: AppColors.surfaceVariant,
+                        disabledForegroundColor: AppColors.textTertiary,
+                        minimumSize: const Size.fromHeight(52),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'ワークアウトを終了',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            );
-          },
+            ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildFeedbackOption({

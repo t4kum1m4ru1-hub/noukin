@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:noukin/app.dart';
 import 'package:noukin/data/master_data.dart';
 import 'package:noukin/models/models.dart';
+import 'package:noukin/services/workout_repository.dart';
 import 'package:noukin/state/app_state.dart';
+import 'package:noukin/theme/app_colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -21,6 +23,24 @@ void main() {
 
         expect(find.byKey(const Key('btn_start_workout')), findsOneWidget);
         expect(find.byKey(const Key('detected_timeslot_badge')), findsOneWidget);
+
+        // Verify 4-tab order: トレーニング -> 記録 -> カスタム -> 設定
+        final navBar = tester.widget<NavigationBar>(
+          find.byType(NavigationBar),
+        );
+        expect(
+          navBar.destinations
+              .map((d) => (d as NavigationDestination).label)
+              .toList(),
+          equals(const <String>['トレーニング', '記録', 'カスタム', '設定']),
+        );
+
+        // Navigate to Records tab
+        await tester.tap(find.byKey(const Key('nav_tab_records')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('stat_record_days')), findsOneWidget);
+        expect(find.byKey(const Key('stat_blank_days')), findsOneWidget);
+        expect(find.byKey(const Key('records_calendar_card')), findsOneWidget);
 
         // Navigate to Screen B (new 3-screen main view)
         await tester.tap(find.byKey(const Key('nav_tab_custom')));
@@ -429,6 +449,159 @@ void main() {
         expect(appState.profile.birthYear, 1990);
         expect(appState.profile.experience, ExperienceLevel.intermediate);
         expect(appState.profile.bodyWeightKg, 54.0);
+      },
+    );
+
+    testWidgets(
+      'Records tab renders record days, blank days, condition-colored monthly calendar marks, and day details',
+      (WidgetTester tester) async {
+        final fixedNow = DateTime(2026, 11, 20, 12, 0);
+        final prefs = await SharedPreferences.getInstance();
+        final repo = LocalWorkoutRepository(prefs);
+
+        // 11/10 (great), 11/15 (normal -> tired on same day), 11/17 (normal)
+        await repo.saveSessionRecord(
+          WorkoutSessionRecord(
+            id: 's1',
+            completedAt: DateTime(2026, 11, 10, 9, 0),
+            durationCourse: WorkoutDurationCourse.short20,
+            condition: WorkoutCondition.great,
+            timeSlot: TimeSlot.morning,
+            exercises: const <CompletedExerciseRecord>[
+              CompletedExerciseRecord(
+                machineId: 'mac1',
+                machineName: 'レッグプレス',
+                weightKg: 85.0,
+                reps: 10,
+                sets: 3,
+                completed: true,
+              ),
+            ],
+            feedback: WorkoutFeedback.justRight,
+            createdAt: DateTime(2026, 11, 10, 9, 20),
+          ),
+        );
+        await repo.saveSessionRecord(
+          WorkoutSessionRecord(
+            id: 's2',
+            completedAt: DateTime(2026, 11, 15, 10, 0),
+            durationCourse: WorkoutDurationCourse.short20,
+            condition: WorkoutCondition.normal,
+            timeSlot: TimeSlot.morning,
+            exercises: const <CompletedExerciseRecord>[
+              CompletedExerciseRecord(
+                machineId: 'mac11',
+                machineName: 'チェストプレス（フラット／ヴァーティカル）',
+                weightKg: 50.0,
+                reps: 10,
+                sets: 3,
+                completed: true,
+              ),
+            ],
+            feedback: WorkoutFeedback.justRight,
+            createdAt: DateTime(2026, 11, 15, 10, 20),
+          ),
+        );
+        await repo.saveSessionRecord(
+          WorkoutSessionRecord(
+            id: 's3',
+            completedAt: DateTime(2026, 11, 15, 19, 0),
+            durationCourse: WorkoutDurationCourse.standard45,
+            condition: WorkoutCondition.tired,
+            timeSlot: TimeSlot.evening,
+            exercises: const <CompletedExerciseRecord>[
+              CompletedExerciseRecord(
+                machineId: 'mac16',
+                machineName: 'ラットプルダウン',
+                weightKg: 45.0,
+                reps: 10,
+                sets: 2,
+                completed: true,
+              ),
+            ],
+            feedback: WorkoutFeedback.tooHard,
+            createdAt: DateTime(2026, 11, 15, 19, 45),
+          ),
+        );
+        await repo.saveSessionRecord(
+          WorkoutSessionRecord(
+            id: 's4',
+            completedAt: DateTime(2026, 11, 17, 13, 0),
+            durationCourse: WorkoutDurationCourse.short20,
+            condition: WorkoutCondition.normal,
+            timeSlot: TimeSlot.daytime,
+            exercises: const <CompletedExerciseRecord>[
+              CompletedExerciseRecord(
+                machineId: 'mac24',
+                machineName: 'バイセップスカールマシン（アームカールマシン）',
+                weightKg: 25.0,
+                reps: 12,
+                sets: 3,
+                completed: true,
+              ),
+            ],
+            feedback: WorkoutFeedback.tooLight,
+            createdAt: DateTime(2026, 11, 17, 13, 20),
+          ),
+        );
+
+        final appState = AppState(clock: () => fixedNow);
+        await appState.initialize();
+
+        await tester.pumpWidget(NoukinApp(appState: appState));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('nav_tab_records')));
+        await tester.pumpAndSettle();
+
+        // 3 unique days (11/10, 11/15, 11/17) and 3 days since 11/17 -> 11/20
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('stat_record_days')),
+            matching: find.text('3'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('stat_blank_days')),
+            matching: find.text('3日'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('2026年11月'), findsOneWidget);
+
+        // Verify condition-mapped dot colors
+        Color markColorFor(int day) {
+          final container = tester.widget<Container>(
+            find.byKey(Key('calendar_mark_2026_11_$day')),
+          );
+          return (container.decoration! as BoxDecoration).color!;
+        }
+
+        expect(markColorFor(10), AppColors.success); // great
+        expect(markColorFor(15), AppColors.amberAccent); // latest on 11/15 is tired
+        expect(markColorFor(17), AppColors.primaryAccent); // normal
+
+        // Tap 11/10 to show its details in modal sheet
+        await tester.tap(find.byKey(const Key('calendar_day_2026_11_10')));
+        await tester.pumpAndSettle();
+        expect(find.text('2026年11月10日の記録'), findsOneWidget);
+        expect(find.text('レッグプレス'), findsOneWidget);
+        expect(find.text('85 kg × 10回 × 3セット'), findsOneWidget);
+
+        // Close modal sheet before navigating months
+        Navigator.of(tester.element(find.text('2026年11月10日の記録'))).pop();
+        await tester.pumpAndSettle();
+
+        // Navigate previous/next month
+        await tester.tap(find.byKey(const Key('btn_prev_month')));
+        await tester.pumpAndSettle();
+        expect(find.text('2026年10月'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('btn_next_month')));
+        await tester.pumpAndSettle();
+        expect(find.text('2026年11月'), findsOneWidget);
       },
     );
   });

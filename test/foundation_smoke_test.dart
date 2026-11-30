@@ -19,8 +19,10 @@ void main() {
       expect(materialApp.title, 'のう筋（Noukin）');
       expect(materialApp.themeMode, ThemeMode.dark);
 
-      expect(find.textContaining('のう筋'), findsAtLeastNWidgets(1));
-      expect(find.textContaining('Noukin'), findsAtLeastNWidgets(1));
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byKey(const Key('nav_tab_training')), findsOneWidget);
+      expect(find.byKey(const Key('nav_tab_custom')), findsOneWidget);
+      expect(find.byKey(const Key('nav_tab_settings')), findsOneWidget);
       expect(find.textContaining('チュートリアル'), findsNothing);
       expect(find.byType(Slider), findsNothing);
     });
@@ -57,22 +59,22 @@ void main() {
 
   group('2. AppColors & AppTheme', () {
     test('AppColors defines exact palette tokens', () {
-      expect(AppColors.background, const Color(0xFF121212));
-      expect(AppColors.surface, const Color(0xFF1E1E1E));
-      expect(AppColors.surfaceVariant, const Color(0xFF2C2C2C));
-      expect(AppColors.border, const Color(0xFF2E2E2E));
-      expect(AppColors.trackInactive, const Color(0xFF333333));
-      expect(AppColors.highlightEditingSurface, const Color(0xFF2D2212));
-      expect(AppColors.highlightSelectedSurface, const Color(0xFF162927));
-      expect(AppColors.textPrimary, Colors.white);
-      expect(AppColors.textSecondary, Colors.white70);
-      expect(AppColors.textTertiary, Colors.white38);
-      expect(AppColors.tealAccent, Colors.tealAccent);
-      expect(AppColors.amberAccent, Colors.amberAccent);
-      expect(AppColors.primaryAccent, const Color(0xFFFF9100));
-      expect(AppColors.onPrimaryAccent, Colors.black);
-      expect(AppColors.error, const Color(0xFFCF6679));
-      expect(AppColors.onError, Colors.black);
+      expect(AppColors.background, const Color(0xFF000000));
+      expect(AppColors.surface, const Color(0xFF1C1C1E));
+      expect(AppColors.surfaceVariant, const Color(0xFF252528));
+      expect(AppColors.border, const Color(0xFF2C2C2E));
+      expect(AppColors.trackInactive, const Color(0xFF3A3A3C));
+      expect(AppColors.highlightEditingSurface, const Color(0xFF2A2110));
+      expect(AppColors.highlightSelectedSurface, const Color(0xFF0D2340));
+      expect(AppColors.textPrimary, const Color(0xFFF5F5F7));
+      expect(AppColors.textSecondary, const Color(0xFF98989D));
+      expect(AppColors.textTertiary, const Color(0xFF636366));
+      expect(AppColors.tealAccent, const Color(0xFF409CFF));
+      expect(AppColors.amberAccent, const Color(0xFFFFB340));
+      expect(AppColors.primaryAccent, const Color(0xFF409CFF));
+      expect(AppColors.onPrimaryAccent, Colors.white);
+      expect(AppColors.error, const Color(0xFFFF453A));
+      expect(AppColors.onError, Colors.white);
     });
 
     test('AppTheme.dark and AppTheme.darkTheme match dark palette', () {

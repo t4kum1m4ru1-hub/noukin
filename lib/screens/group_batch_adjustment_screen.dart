@@ -39,47 +39,54 @@ class GroupBatchAdjustmentScreen extends StatelessWidget {
       builder: (context, _) {
         final states = appState.muscleStates;
 
-        return Scaffold(
-          backgroundColor: AppColors.background,
-          appBar: AppBar(
-            backgroundColor: AppColors.surface,
-            elevation: 0,
-            centerTitle: true,
-            leading: IconButton(
-              key: const Key('btn_back_group_batch'),
-              icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            title: const Text(
-              '部位グループ別 一括調整',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
+        return ColoredBox(
+          color: AppColors.surface,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Scaffold(
+                backgroundColor: AppColors.background,
+                body: SafeArea(
                   child: Column(
-                    key: const Key('group_batch_section'),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final group in MuscleGroup.values) ...[
-                        _buildGroupCard(
-                          group: group,
-                          representativeTier: _resolveGroupRepresentativeTier(
-                            group,
-                            states,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: IconButton(
+                            key: const Key('btn_back_group_batch'),
+                            icon: const Icon(
+                              Icons.arrow_back,
+                              color: AppColors.textPrimary,
+                            ),
+                            onPressed: () => Navigator.of(context).pop(),
                           ),
                         ),
-                        if (group != MuscleGroup.values.last)
-                          const SizedBox(height: 10),
-                      ],
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                          child: Column(
+                            key: const Key('group_batch_section'),
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final group in MuscleGroup.values) ...[
+                                _buildGroupCard(
+                                  group: group,
+                                  representativeTier:
+                                      _resolveGroupRepresentativeTier(
+                                        group,
+                                        states,
+                                      ),
+                                ),
+                                if (group != MuscleGroup.values.last)
+                                  const SizedBox(height: 8),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -97,7 +104,7 @@ class GroupBatchAdjustmentScreen extends StatelessWidget {
   }) {
     return Container(
       key: Key('group_batch_${group.name}'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),

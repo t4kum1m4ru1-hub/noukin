@@ -327,10 +327,7 @@ void main() {
       // A2 Screen verification
       expect(find.byType(TrainingScreen), findsOneWidget);
       expectNoR1ViolationsInWidgetTree(tester);
-
-      final appBar = tester.widget<AppBar>(find.byType(AppBar));
-      expect(appBar.backgroundColor, AppColors.surface);
-      expect(appBar.elevation, 0);
+      expect(find.byType(AppBar), findsNothing);
 
       final titleText = tester.widget<Text>(
         find.byKey(const Key('exercise_title')),
@@ -563,6 +560,11 @@ void main() {
       await tapWithScroll(
         tester,
         find.byKey(const Key('focus_muscle_dropdown')),
+      );
+      await tester.scrollUntilVisible(
+        find.text('指定なし'),
+        -200,
+        scrollable: find.byType(Scrollable).last,
       );
       await tester.tap(find.text('指定なし').last);
       await tester.pumpAndSettle();

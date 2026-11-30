@@ -77,6 +77,8 @@ class _TrainingPreScreenState extends State<TrainingPreScreen> {
         messenger?.hideCurrentSnackBar();
         messenger?.showSnackBar(
           const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.only(bottom: 76, left: 16, right: 16),
             backgroundColor: AppColors.error,
             content: Text(
               'メニューの生成に失敗しました。もう一度お試しください。',
@@ -105,71 +107,53 @@ class _TrainingPreScreenState extends State<TrainingPreScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        centerTitle: true,
-        title: const Text(
-          'のう筋（Noukin） — トレーニング',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-      ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final useHorizontalCards = constraints.maxWidth >= 520;
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildTimeSlotBadge(timeSlot),
-                      const SizedBox(height: 20),
-                      _buildSectionTitle('1. 所要時間コース'),
-                      const SizedBox(height: 10),
-                      _buildCourseSelector(useHorizontalCards),
-                      const SizedBox(height: 20),
-                      _buildSectionTitle('2. 直前のコンディション'),
-                      const SizedBox(height: 10),
-                      _buildConditionSelector(useHorizontalCards),
-                      const SizedBox(height: 20),
-                      _buildSectionTitle('3. 今日フォーカスしたい筋肉（任意）'),
-                      const SizedBox(height: 10),
-                      _buildFocusMuscleDropdown(sanitizedFocusId),
-                      const SizedBox(height: 28),
-                      ElevatedButton(
-                        key: const Key('btn_start_workout'),
-                        onPressed: _isStarting ? null : _handleStartPressed,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryAccent,
-                          foregroundColor: AppColors.onPrimaryAccent,
-                          minimumSize: const Size.fromHeight(52),
-                          elevation: 4,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text(
-                          '開始する',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildTimeSlotBadge(timeSlot),
+                  const SizedBox(height: 18),
+                  _buildSectionTitle('所要時間'),
+                  const SizedBox(height: 8),
+                  _buildCourseSelector(),
+                  const SizedBox(height: 18),
+                  _buildSectionTitle('コンディション'),
+                  const SizedBox(height: 8),
+                  _buildConditionSelector(),
+                  const SizedBox(height: 18),
+                  _buildSectionTitle('フォーカス部位'),
+                  const SizedBox(height: 8),
+                  _buildFocusMuscleDropdown(sanitizedFocusId),
+                  const Spacer(),
+                  ElevatedButton(
+                    key: const Key('btn_start_workout'),
+                    onPressed: _isStarting ? null : _handleStartPressed,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryAccent,
+                      foregroundColor: AppColors.onPrimaryAccent,
+                      minimumSize: const Size.fromHeight(52),
+                      elevation: 4,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                    ],
+                    ),
+                    child: const Text(
+                      '開始する',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
@@ -179,9 +163,9 @@ class _TrainingPreScreenState extends State<TrainingPreScreen> {
     return Text(
       title,
       style: const TextStyle(
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: FontWeight.bold,
-        color: AppColors.textPrimary,
+        color: AppColors.textSecondary,
       ),
     );
   }
@@ -189,19 +173,19 @@ class _TrainingPreScreenState extends State<TrainingPreScreen> {
   Widget _buildTimeSlotBadge(TimeSlot timeSlot) {
     return Container(
       key: const Key('detected_timeslot_badge'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
-          const Icon(Icons.schedule, color: AppColors.tealAccent, size: 20),
-          const SizedBox(width: 10),
+          const Icon(Icons.schedule, color: AppColors.tealAccent, size: 18),
+          const SizedBox(width: 8),
           const Expanded(
             child: Text(
-              '実施時間帯（自動判定）',
+              '時間帯',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -230,7 +214,7 @@ class _TrainingPreScreenState extends State<TrainingPreScreen> {
     );
   }
 
-  Widget _buildCourseSelector(bool horizontal) {
+  Widget _buildCourseSelector() {
     final items = <Widget>[
       _buildOptionCard(
         optionKey: const Key('course_short'),
@@ -267,15 +251,14 @@ class _TrainingPreScreenState extends State<TrainingPreScreen> {
       ),
     ];
 
-    return _buildResponsiveOptionGroup(items, horizontal: horizontal);
+    return _buildOptionRow(items);
   }
 
-  Widget _buildConditionSelector(bool horizontal) {
+  Widget _buildConditionSelector() {
     final items = <Widget>[
       _buildOptionCard(
         optionKey: const Key('condition_great'),
         title: WorkoutCondition.great.label,
-        subtitle: '100%・3セット',
         selected: _selectedCondition == WorkoutCondition.great,
         onTap: () {
           setState(() {
@@ -286,7 +269,6 @@ class _TrainingPreScreenState extends State<TrainingPreScreen> {
       _buildOptionCard(
         optionKey: const Key('condition_normal'),
         title: WorkoutCondition.normal.label,
-        subtitle: '100%・3セット',
         selected: _selectedCondition == WorkoutCondition.normal,
         onTap: () {
           setState(() {
@@ -297,7 +279,6 @@ class _TrainingPreScreenState extends State<TrainingPreScreen> {
       _buildOptionCard(
         optionKey: const Key('condition_tired'),
         title: WorkoutCondition.tired.label,
-        subtitle: '重量-5%・2セット',
         selected: _selectedCondition == WorkoutCondition.tired,
         onTap: () {
           setState(() {
@@ -307,49 +288,34 @@ class _TrainingPreScreenState extends State<TrainingPreScreen> {
       ),
     ];
 
-    return _buildResponsiveOptionGroup(items, horizontal: horizontal);
+    return _buildOptionRow(items);
   }
 
-  Widget _buildResponsiveOptionGroup(
-    List<Widget> items, {
-    required bool horizontal,
-  }) {
-    if (horizontal) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < items.length; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
-              Expanded(child: items[i]),
-            ],
+  Widget _buildOptionRow(List<Widget> items) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(child: items[i]),
           ],
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(height: 8),
-          items[i],
         ],
-      ],
+      ),
     );
   }
 
   Widget _buildOptionCard({
     required Key optionKey,
     required String title,
-    required String subtitle,
+    String? subtitle,
     required bool selected,
     required VoidCallback onTap,
   }) {
     return Material(
       color: selected ? AppColors.highlightSelectedSurface : AppColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         side: BorderSide(
           color: selected ? AppColors.tealAccent : AppColors.border,
           width: selected ? 2.0 : 1.0,
@@ -357,46 +323,38 @@ class _TrainingPreScreenState extends State<TrainingPreScreen> {
       ),
       child: InkWell(
         key: optionKey,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                selected ? Icons.check_circle : Icons.radio_button_unchecked,
-                size: 20,
-                color: selected
-                    ? AppColors.tealAccent
-                    : AppColors.textSecondary,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: selected
-                            ? AppColors.tealAccent
-                            : AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: selected
+                        ? AppColors.tealAccent
+                        : AppColors.textPrimary,
+                  ),
                 ),
               ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

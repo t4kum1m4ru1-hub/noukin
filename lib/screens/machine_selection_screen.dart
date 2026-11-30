@@ -246,65 +246,71 @@ class _MachineSelectionScreenState extends State<MachineSelectionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          key: const Key('btn_back_machine_selection'),
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text(
-          'マシンを選択',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        actions: [
-          TextButton(
-            key: const Key('btn_save_machines'),
-            onPressed: _isSaving ? null : _handleSave,
-            child: const Text(
-              '保存',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: AppColors.tealAccent,
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          key: const Key('machine_selection_list'),
-          padding: const EdgeInsets.all(16.0),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
+    return ColoredBox(
+      color: AppColors.surface,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Scaffold(
+            backgroundColor: AppColors.background,
+            body: SafeArea(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildGymSearchCard(),
-                  if (_isEditingGymMaster && _draftGym != null) ...[
-                    const SizedBox(height: 12),
-                    _buildGymEditingBanner(_draftGym!),
-                  ],
-                  const SizedBox(height: 16),
-                  for (final group in MuscleGroup.values) ...[
-                    _buildCategorySection(group: group),
-                    if (group != MuscleGroup.values.last)
-                      const SizedBox(height: 16),
-                  ],
-                  if (_draftGym != null) ...[
-                    const SizedBox(height: 20),
-                    _buildBottomGymAction(_draftGym!),
-                  ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 16, 0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        IconButton(
+                          key: const Key('btn_back_machine_selection'),
+                          icon: const Icon(
+                            Icons.arrow_back,
+                            color: AppColors.textPrimary,
+                          ),
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                        TextButton(
+                          key: const Key('btn_save_machines'),
+                          onPressed: _isSaving ? null : _handleSave,
+                          child: const Text(
+                            '保存',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.tealAccent,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      key: const Key('machine_selection_list'),
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildGymSearchCard(),
+                          if (_isEditingGymMaster && _draftGym != null) ...[
+                            const SizedBox(height: 12),
+                            _buildGymEditingBanner(_draftGym!),
+                          ],
+                          const SizedBox(height: 16),
+                          for (final group in MuscleGroup.values) ...[
+                            _buildCategorySection(group: group),
+                            if (group != MuscleGroup.values.last)
+                              const SizedBox(height: 16),
+                          ],
+                          if (_draftGym != null) ...[
+                            const SizedBox(height: 20),
+                            _buildBottomGymAction(_draftGym!),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
