@@ -623,7 +623,9 @@ void main() {
         await tester.tap(find.byKey(const Key('nav_tab_settings')));
         await tester.pumpAndSettle();
 
-        // Save profile -> shows confirmation SnackBar
+        // Save profile with advanced experience -> shows confirmation SnackBar
+        await tester.tap(find.text('上級'));
+        await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const Key('birth_year_input')),
           '1992',
@@ -635,6 +637,7 @@ void main() {
         await tester.tap(find.byKey(const Key('btn_save_profile')));
         await tester.pumpAndSettle();
         expect(find.text('プロフィールを保存しました'), findsOneWidget);
+        expect(appState.profile.experience, ExperienceLevel.advanced);
         expect(appState.profile.birthYear, 1992);
         expect(appState.profile.bodyWeightKg, 68.0);
 
@@ -660,7 +663,7 @@ void main() {
     );
 
     testWidgets(
-      'Gym search shows partial-match results immediately as user types',
+      'Gym search shows partial-match results after pressing search button',
       (WidgetTester tester) async {
         SharedPreferences.setMockInitialValues(<String, Object>{});
         final appState = AppState();
@@ -678,13 +681,19 @@ void main() {
         await tester.tap(find.byKey(const Key('btn_search_gym')));
         await tester.pumpAndSettle();
 
-        // Typing partial hiragana query immediately filters partial matches
+        // Typing does not filter until search button is tapped
         await tester.enterText(find.byKey(const Key('gym_search_input')), '渋谷');
+        await tester.pumpAndSettle();
+        expect(find.text('ゴールドジム新宿'), findsOneWidget);
+
+        // Tapping search button filters partial matches
+        await tester.tap(find.byKey(const Key('btn_execute_gym_search')));
         await tester.pumpAndSettle();
         expect(find.text('エニタイム渋谷'), findsOneWidget);
         expect(find.text('ゴールドジム新宿'), findsNothing);
 
         await tester.enterText(find.byKey(const Key('gym_search_input')), 'えに');
+        await tester.tap(find.byKey(const Key('btn_execute_gym_search')));
         await tester.pumpAndSettle();
         expect(find.text('エニタイム渋谷'), findsOneWidget);
       },

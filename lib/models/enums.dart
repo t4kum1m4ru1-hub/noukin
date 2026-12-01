@@ -162,7 +162,8 @@ enum Gender {
 /// 筋トレ経験レベル
 enum ExperienceLevel {
   beginner(id: 'beginner', label: '初級', firstTimeWeightFactor: 1.0),
-  intermediate(id: 'intermediate', label: '中級', firstTimeWeightFactor: 1.25);
+  intermediate(id: 'intermediate', label: '中級', firstTimeWeightFactor: 1.25),
+  advanced(id: 'advanced', label: '上級', firstTimeWeightFactor: 1.5);
 
   final String id;
   final String label;

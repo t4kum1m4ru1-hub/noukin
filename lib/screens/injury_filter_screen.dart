@@ -79,7 +79,7 @@ class InjuryFilterScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 6),
                               const Text(
-                                '選択された筋肉は M = 0 となり、対象マシンが候補から完全除外されます',
+                                '選択された筋肉の対象マシンが候補から完全除外されます',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary,
