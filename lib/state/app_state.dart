@@ -462,6 +462,9 @@ class AppState extends ChangeNotifier {
       bodyWeightKg: nextBodyWeight,
       purpose: nextPurpose,
     );
+    debugPrint(
+      '[AppState] updateProfile: experience=${_profile.experience.id}, gender=${_profile.gender.id}, birthYear=${_profile.birthYear}, bodyWeightKg=${_profile.bodyWeightKg}',
+    );
 
     if (purposeChanged) {
       final template =

@@ -698,5 +698,94 @@ void main() {
         expect(find.text('エニタイム渋谷'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'Save buttons are enabled only when dirty and ProfileSettingsScreen protects unsaved edits',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final appState = AppState();
+        await appState.initialize();
+        final gym = await appState.registerGym(
+          'テストジム',
+          MasterData.machines.map((m) => m.id).toSet(),
+        );
+        await appState.saveMachineSelection(
+          machineIds: gym.machineIds,
+          selectedGym: gym,
+        );
+
+        await tester.pumpWidget(NoukinApp(appState: appState));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('nav_tab_settings')));
+        await tester.pumpAndSettle();
+
+        // Profile save button is initially disabled
+        ElevatedButton saveProfileBtn() => tester.widget<ElevatedButton>(
+          find.byKey(const Key('btn_save_profile')),
+        );
+        expect(saveProfileBtn().onPressed, isNull);
+
+        // Changing experience enables save button
+        await tester.tap(find.text('中級'));
+        await tester.pumpAndSettle();
+        expect(saveProfileBtn().onPressed, isNotNull);
+
+        // Saving resets save button to disabled
+        await tester.tap(find.byKey(const Key('btn_save_profile')));
+        await tester.pumpAndSettle();
+        expect(saveProfileBtn().onPressed, isNull);
+        expect(appState.profile.experience, ExperienceLevel.intermediate);
+
+        // Unsaved user edit is not overwritten by external AppState updates
+        await tester.tap(find.text('上級'));
+        await tester.pumpAndSettle();
+        expect(saveProfileBtn().onPressed, isNotNull);
+        await appState.setVoiceGuideVolume(0.5);
+        await tester.pumpAndSettle();
+        expect(saveProfileBtn().onPressed, isNotNull);
+
+        // Machine selection save & gym update buttons follow dirty state
+        await tester.tap(find.byKey(const Key('btn_select_machines')));
+        await tester.pumpAndSettle();
+
+        TextButton saveMachinesBtn() => tester.widget<TextButton>(
+          find.byKey(const Key('btn_save_machines')),
+        );
+        expect(saveMachinesBtn().onPressed, isNull);
+
+        final firstMachineKey = Key('machine_toggle_${MasterData.machines.first.id}');
+        await tester.tap(find.byKey(firstMachineKey));
+        await tester.pumpAndSettle();
+        expect(saveMachinesBtn().onPressed, isNotNull);
+
+        // Toggle back -> disabled again
+        await tester.tap(find.byKey(firstMachineKey));
+        await tester.pumpAndSettle();
+        expect(saveMachinesBtn().onPressed, isNull);
+
+        // Enter gym master edit mode -> update button disabled until machine toggled
+        ScaffoldMessenger.of(
+          tester.element(find.byType(Scaffold).last),
+        ).hideCurrentSnackBar();
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('btn_edit_gym_machines')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_edit_gym_machines')));
+        await tester.pumpAndSettle();
+
+        FilledButton updateGymBtn() => tester.widget<FilledButton>(
+          find.byKey(const Key('btn_update_gym_machines')),
+        );
+        expect(updateGymBtn().onPressed, isNull);
+
+        await tester.ensureVisible(find.byKey(firstMachineKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(firstMachineKey));
+        await tester.pumpAndSettle();
+        expect(updateGymBtn().onPressed, isNotNull);
+        expect(saveMachinesBtn().onPressed, isNotNull);
+      },
+    );
   });
 }

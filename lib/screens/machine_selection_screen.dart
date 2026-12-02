@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/master_data.dart';
@@ -23,6 +24,8 @@ class _MachineSelectionScreenState extends State<MachineSelectionScreen> {
     for (final m in MasterData.muscles) m.id: m.name,
   };
 
+  late Set<String> _initialMachineIds;
+  Gym? _initialGym;
   late Set<String> _draftMachineIds;
   Gym? _draftGym;
   bool _isEditingGymMaster = false;
@@ -31,9 +34,24 @@ class _MachineSelectionScreenState extends State<MachineSelectionScreen> {
   @override
   void initState() {
     super.initState();
-    _draftMachineIds = Set<String>.from(widget.appState.availableMachineIds);
-    _draftGym = widget.appState.selectedGym;
+    _initialMachineIds = Set<String>.from(widget.appState.availableMachineIds);
+    _initialGym = widget.appState.selectedGym;
+    _draftMachineIds = Set<String>.from(_initialMachineIds);
+    _draftGym = _initialGym;
   }
+
+  bool get _hasPersonalChanges =>
+      !setEquals(_draftMachineIds, _initialMachineIds) ||
+      _draftGym?.id != _initialGym?.id;
+
+  bool get _hasGymMasterChanges =>
+      _isEditingGymMaster &&
+      _draftGym != null &&
+      !setEquals(_draftMachineIds, _draftGym!.machineIds);
+
+  bool get _canPressTopSave =>
+      !_isSaving &&
+      (_isEditingGymMaster ? _hasGymMasterChanges : _hasPersonalChanges);
 
   void _showMinimumOneAlert() {
     ScaffoldMessenger.maybeOf(context)
@@ -86,7 +104,7 @@ class _MachineSelectionScreenState extends State<MachineSelectionScreen> {
   }
 
   Future<void> _handleSave() async {
-    if (_isSaving) return;
+    if (!_canPressTopSave) return;
     if (_isEditingGymMaster && _draftGym != null) {
       await _confirmAndUpdateGymMachines();
       return;
@@ -101,6 +119,10 @@ class _MachineSelectionScreenState extends State<MachineSelectionScreen> {
         selectedGym: _draftGym,
       );
       if (mounted) {
+        setState(() {
+          _initialMachineIds = Set<String>.from(_draftMachineIds);
+          _initialGym = _draftGym;
+        });
         Navigator.of(context).pop();
       }
     } finally {
@@ -186,6 +208,8 @@ class _MachineSelectionScreenState extends State<MachineSelectionScreen> {
       setState(() {
         _draftGym = updatedGym;
         _draftMachineIds = Set<String>.from(updatedGym.machineIds);
+        _initialGym = updatedGym;
+        _initialMachineIds = Set<String>.from(updatedGym.machineIds);
         _isEditingGymMaster = false;
       });
       ScaffoldMessenger.maybeOf(context)
@@ -272,13 +296,15 @@ class _MachineSelectionScreenState extends State<MachineSelectionScreen> {
                         ),
                         TextButton(
                           key: const Key('btn_save_machines'),
-                          onPressed: _isSaving ? null : _handleSave,
-                          child: const Text(
+                          onPressed: _canPressTopSave ? _handleSave : null,
+                          child: Text(
                             '保存',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.tealAccent,
+                              color: _canPressTopSave
+                                  ? AppColors.tealAccent
+                                  : AppColors.textTertiary,
                             ),
                           ),
                         ),
@@ -580,7 +606,9 @@ class _MachineSelectionScreenState extends State<MachineSelectionScreen> {
             borderRadius: BorderRadius.circular(12),
           ),
         ),
-        onPressed: _isSaving ? null : _confirmAndUpdateGymMachines,
+        onPressed: (_isSaving || !_hasGymMasterChanges)
+            ? null
+            : _confirmAndUpdateGymMachines,
         label: Text(
           '「${gym.name}」の機材リストを更新する',
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),

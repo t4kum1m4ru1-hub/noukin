@@ -17,29 +17,29 @@ class ProfileSettingsScreen extends StatefulWidget {
 }
 
 class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
+  late UserProfile _initialProfile;
   late Gender _selectedGender;
   late ExperienceLevel _selectedExperience;
   late final TextEditingController _birthYearController;
   late final TextEditingController _bodyWeightController;
 
-  int _lastSyncedBirthYear = 1995;
-  double _lastSyncedBodyWeight = 65.0;
+  bool _isSyncingControllers = false;
+  bool _isSavingProfile = false;
   bool _isAuthBusy = false;
 
   @override
   void initState() {
     super.initState();
     final profile = widget.appState.profile;
+    _initialProfile = profile;
     _selectedGender = profile.gender;
     _selectedExperience = profile.experience;
-    _lastSyncedBirthYear = profile.birthYear;
-    _lastSyncedBodyWeight = profile.bodyWeightKg;
     _birthYearController = TextEditingController(
       text: profile.birthYear.toString(),
-    );
+    )..addListener(_onInputChanged);
     _bodyWeightController = TextEditingController(
       text: _formatBodyWeight(profile.bodyWeightKg),
-    );
+    )..addListener(_onInputChanged);
     widget.appState.addListener(_onAppStateChanged);
   }
 
@@ -56,6 +56,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   @override
   void dispose() {
     widget.appState.removeListener(_onAppStateChanged);
+    _birthYearController.removeListener(_onInputChanged);
+    _bodyWeightController.removeListener(_onInputChanged);
     _birthYearController.dispose();
     _bodyWeightController.dispose();
     super.dispose();
@@ -68,28 +70,57 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     return weight.toStringAsFixed(1);
   }
 
+  bool get _hasUnsavedChanges {
+    if (_selectedGender != _initialProfile.gender ||
+        _selectedExperience != _initialProfile.experience) {
+      return true;
+    }
+    if (_birthYearController.text.trim() !=
+        _initialProfile.birthYear.toString()) {
+      return true;
+    }
+    final initialWeightText = _formatBodyWeight(_initialProfile.bodyWeightKg);
+    final currentWeightText = _bodyWeightController.text.trim();
+    if (currentWeightText != initialWeightText) {
+      final parsed = double.tryParse(currentWeightText);
+      if (parsed == null || parsed != _initialProfile.bodyWeightKg) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _onInputChanged() {
+    if (_isSyncingControllers || !mounted) return;
+    setState(() {});
+  }
+
   void _onAppStateChanged() {
     if (!mounted) return;
-    _syncFromProfile(widget.appState.profile);
+    if (!_hasUnsavedChanges) {
+      _syncFromProfile(widget.appState.profile);
+    }
     setState(() {});
   }
 
   void _syncFromProfile(UserProfile profile, {bool force = false}) {
-    if (force || profile.birthYear != _lastSyncedBirthYear) {
-      _lastSyncedBirthYear = profile.birthYear;
-      _birthYearController.text = profile.birthYear.toString();
+    if (!force && _hasUnsavedChanges) {
+      return;
     }
-    if (force || profile.bodyWeightKg != _lastSyncedBodyWeight) {
-      _lastSyncedBodyWeight = profile.bodyWeightKg;
-      _bodyWeightController.text = _formatBodyWeight(profile.bodyWeightKg);
-    }
-    if (force) {
+    _isSyncingControllers = true;
+    try {
+      _initialProfile = profile;
       _selectedGender = profile.gender;
       _selectedExperience = profile.experience;
+      _birthYearController.text = profile.birthYear.toString();
+      _bodyWeightController.text = _formatBodyWeight(profile.bodyWeightKg);
+    } finally {
+      _isSyncingControllers = false;
     }
   }
 
   Future<void> _handleSaveProfile() async {
+    if (_isSavingProfile || !_hasUnsavedChanges) return;
     FocusScope.of(context).unfocus();
     final rawYear = _birthYearController.text.trim();
     final parsedYear = int.tryParse(rawYear);
@@ -113,11 +144,20 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         ? parsedWeight
         : widget.appState.profile.bodyWeightKg;
 
-    _lastSyncedBirthYear = targetYear;
-    _lastSyncedBodyWeight = targetWeight;
-    _birthYearController.text = targetYear.toString();
-    _bodyWeightController.text = _formatBodyWeight(targetWeight);
+    _isSyncingControllers = true;
+    try {
+      _birthYearController.text = targetYear.toString();
+      _bodyWeightController.text = _formatBodyWeight(targetWeight);
+    } finally {
+      _isSyncingControllers = false;
+    }
 
+    setState(() {
+      _isSavingProfile = true;
+    });
+    debugPrint(
+      '[ProfileSettingsScreen] saving profile: experience=${_selectedExperience.id}, gender=${_selectedGender.id}, birthYear=$targetYear, bodyWeightKg=$targetWeight',
+    );
     try {
       await widget.appState.updateProfile(
         gender: _selectedGender,
@@ -126,6 +166,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         bodyWeightKg: targetWeight,
       );
       if (!mounted) return;
+      _syncFromProfile(widget.appState.profile, force: true);
+      setState(() {});
       final message = (isValidYear && isValidWeight)
           ? 'プロフィールを保存しました'
           : '範囲外の値は前回の値に戻して保存しました';
@@ -140,7 +182,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             ),
           ),
         );
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('[ProfileSettingsScreen] saveProfile failed: $e\n$st');
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(context)
         ?..hideCurrentSnackBar()
@@ -153,6 +196,12 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             ),
           ),
         );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSavingProfile = false;
+        });
+      }
     }
   }
 
@@ -554,10 +603,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           const SizedBox(height: 12),
           ElevatedButton(
             key: const Key('btn_save_profile'),
-            onPressed: _handleSaveProfile,
+            onPressed: (_hasUnsavedChanges && !_isSavingProfile)
+                ? _handleSaveProfile
+                : null,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryAccent,
               foregroundColor: AppColors.onPrimaryAccent,
+              disabledBackgroundColor: AppColors.surfaceVariant,
+              disabledForegroundColor: AppColors.textTertiary,
               minimumSize: const Size.fromHeight(40),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),

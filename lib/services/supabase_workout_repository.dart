@@ -212,6 +212,9 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
   final DateTime Function() _clock;
   final List<Duration> _retryDelays;
   final Duration _sessionReadyTimeout;
+  bool _lastProfileLoadFailed = false;
+
+  bool get lastProfileLoadFailed => _lastProfileLoadFailed;
 
   static const Uuid _uuid = Uuid();
   static const List<Duration> defaultRetryDelays = <Duration>[
@@ -550,6 +553,7 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
 
   @override
   Future<UserProfile?> loadProfile() async {
+    _lastProfileLoadFailed = false;
     await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
@@ -572,6 +576,7 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
           return profile;
         }
       } catch (e, st) {
+        _lastProfileLoadFailed = true;
         debugPrint('[SupabaseWorkoutRepository] loadProfile failed after retries: $e\n$st');
       }
     }
@@ -580,6 +585,10 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
 
   @override
   Future<void> saveProfile(UserProfile profile) async {
+    debugPrint(
+      '[SupabaseWorkoutRepository] saveProfile: experience=${profile.experience.id}, gender=${profile.gender.id}, birthYear=${profile.birthYear}, bodyWeightKg=${profile.bodyWeightKg}',
+    );
+    _lastProfileLoadFailed = false;
     await _localCache.saveProfile(profile);
     await _setPendingFlag(_pendingProfileKey, true);
     await _ensureAuthReady();
