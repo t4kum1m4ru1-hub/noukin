@@ -1,9 +1,13 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../config/supabase_config.dart';
 import '../data/master_data.dart';
 import '../models/models.dart';
+import 'local_storage_service.dart';
 import 'workout_repository.dart';
 
 /// Supabase テーブル操作のテスト可能ゲートウェイ契約
@@ -206,8 +210,27 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
   final String? Function()? _userEmailProvider;
   final SupabaseWorkoutGateway? _remoteGatewayOverride;
   final DateTime Function() _clock;
+  final List<Duration> _retryDelays;
+  final Duration _sessionReadyTimeout;
 
   static const Uuid _uuid = Uuid();
+  static const List<Duration> defaultRetryDelays = <Duration>[
+    Duration(milliseconds: 300),
+    Duration(milliseconds: 600),
+    Duration(milliseconds: 1200),
+  ];
+
+  static const String _pendingProfileKey = 'noukin_pending_sync_profile';
+  static const String _pendingMusclesKey = 'noukin_pending_sync_muscles';
+  static const String _pendingHistoryKey = 'noukin_pending_sync_history';
+  static const String _pendingSessionCountKey =
+      'noukin_pending_sync_session_count';
+  static const String _pendingMachinesKey = 'noukin_pending_sync_machines';
+  static const String _pendingSelectedGymKey =
+      'noukin_pending_sync_selected_gym';
+  static const String _pendingGymIdsKey = 'noukin_pending_sync_gym_ids';
+  static const String _pendingGymMachineIdsKey =
+      'noukin_pending_sync_gym_machine_ids';
 
   SupabaseWorkoutRepository({
     required this._localCache,
@@ -216,9 +239,106 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
     this._userEmailProvider,
     SupabaseWorkoutGateway? remoteGateway,
     DateTime Function()? clock,
+    List<Duration>? retryDelays,
+    Duration? sessionReadyTimeout,
   }) : _clientOverride = client,
        _remoteGatewayOverride = remoteGateway,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _retryDelays = retryDelays ?? defaultRetryDelays,
+       _sessionReadyTimeout =
+           sessionReadyTimeout ?? const Duration(milliseconds: 2000);
+
+  /// リモート通信前に Supabase Auth のセッション復元完了を待機する
+  Future<void> _ensureAuthReady() async {
+    if (_userIdProvider != null) {
+      return;
+    }
+    final client = _resolveClient();
+    if (client == null) {
+      return;
+    }
+    try {
+      if (client.auth.currentSession != null) {
+        return;
+      }
+      await client.auth.onAuthStateChange
+          .firstWhere(
+            (data) =>
+                data.event == AuthChangeEvent.initialSession ||
+                data.session != null,
+          )
+          .timeout(_sessionReadyTimeout);
+    } catch (_) {
+      // セッション未存在（ログアウト中）またはタイムアウト時はそのまま続行
+    }
+  }
+
+  /// 一時的な通信・セッション不安定に備えて最大3回まで指数バックオフでリトライする
+  Future<T> _runWithRetry<T>(
+    Future<T> Function() action, {
+    required String operationName,
+  }) async {
+    Object? lastError;
+    StackTrace? lastStackTrace;
+    for (var attempt = 0; attempt <= _retryDelays.length; attempt++) {
+      try {
+        return await action();
+      } catch (e, st) {
+        lastError = e;
+        lastStackTrace = st;
+        debugPrint(
+          '[SupabaseWorkoutRepository] $operationName failed (attempt ${attempt + 1}/${_retryDelays.length + 1}): $e',
+        );
+        if (attempt < _retryDelays.length) {
+          final delay = _retryDelays[attempt];
+          if (delay > Duration.zero) {
+            await Future<void>.delayed(delay);
+          }
+        }
+      }
+    }
+    Error.throwWithStackTrace(lastError!, lastStackTrace!);
+  }
+
+  bool _getPendingFlag(String key) => _localCache.prefs.getBool(key) ?? false;
+
+  Future<void> _setPendingFlag(String key, bool value) async {
+    if (value) {
+      await _localCache.prefs.setBool(key, true);
+    } else {
+      await _localCache.prefs.remove(key);
+    }
+  }
+
+  Set<String> _getPendingSet(String key) {
+    final list = _localCache.prefs.getStringList(key);
+    return list == null ? <String>{} : list.toSet();
+  }
+
+  Future<void> _addPendingSetItem(String key, String value) async {
+    final next = _getPendingSet(key)..add(value);
+    await _localCache.prefs.setStringList(key, next.toList());
+  }
+
+  Future<void> _removePendingSetItem(String key, String value) async {
+    final next = _getPendingSet(key)..remove(value);
+    if (next.isEmpty) {
+      await _localCache.prefs.remove(key);
+    } else {
+      await _localCache.prefs.setStringList(key, next.toList());
+    }
+  }
+
+  Future<void> _clearAllPendingFlags() async {
+    await _localCache.prefs.remove(_pendingProfileKey);
+    await _localCache.prefs.remove(_pendingMusclesKey);
+    await _localCache.prefs.remove(_pendingHistoryKey);
+    await _localCache.prefs.remove(_pendingSessionCountKey);
+    await _localCache.prefs.remove(_pendingMachinesKey);
+    await _localCache.prefs.remove(_pendingSelectedGymKey);
+    await _localCache.prefs.remove(_pendingGymIdsKey);
+    await _localCache.prefs.remove(_pendingGymMachineIdsKey);
+  }
 
   SupabaseClient? _resolveClient() {
     if (_clientOverride != null) {
@@ -405,24 +525,54 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
     return WorkoutSessionRecord.fromJson(row);
   }
 
+  Future<T> _fetchRemoteWithNullGuard<T>({
+    required String operationName,
+    required Future<T> Function() fetch,
+    required bool Function(T remote) isEmptyOrNull,
+    required Future<bool> Function() hasLocalData,
+  }) async {
+    return _runWithRetry<T>(() async {
+      final remote = await fetch();
+      if (isEmptyOrNull(remote) && await hasLocalData()) {
+        for (final delay in _retryDelays) {
+          if (delay > Duration.zero) {
+            await Future<void>.delayed(delay);
+          }
+          final retried = await fetch();
+          if (!isEmptyOrNull(retried)) {
+            return retried;
+          }
+        }
+      }
+      return remote;
+    }, operationName: operationName);
+  }
+
   @override
   Future<UserProfile?> loadProfile() async {
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
       try {
-        final row = await gateway.fetchProfileRow(userId);
+        final row = await _fetchRemoteWithNullGuard<Map<String, dynamic>?>(
+          operationName: 'loadProfile',
+          fetch: () => gateway.fetchProfileRow(userId),
+          isEmptyOrNull: (r) => r == null,
+          hasLocalData: () async => (await _localCache.loadProfile()) != null,
+        );
         if (row != null) {
           final profile = profileFromRow(row, email: _resolveUserEmail());
           await _localCache.saveProfile(profile);
+          await _setPendingFlag(_pendingProfileKey, false);
           final remoteCount = (row['session_count'] as num?)?.toInt();
           if (remoteCount != null && remoteCount > 0) {
             await _localCache.saveSessionCount(remoteCount);
           }
           return profile;
         }
-      } catch (_) {
-        // オフライン・ネットワーク障害時はローカルキャッシュへフォールバック
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] loadProfile failed after retries: $e\n$st');
       }
     }
     return _localCache.loadProfile();
@@ -431,6 +581,8 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
   @override
   Future<void> saveProfile(UserProfile profile) async {
     await _localCache.saveProfile(profile);
+    await _setPendingFlag(_pendingProfileKey, true);
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
@@ -438,28 +590,37 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
         await gateway.upsertProfileRow(
           profileToRow(profile, userId: userId, updatedAt: _clock()),
         );
-      } catch (_) {
-        // ローカルキャッシュへの保存は完了しているため障害時は握りつぶす
+        await _setPendingFlag(_pendingProfileKey, false);
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] saveProfile failed: $e\n$st');
       }
     }
   }
 
   @override
   Future<Map<String, MuscleInputState>> loadMuscleStates() async {
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
       try {
-        final rows = await gateway.fetchMuscleStateRows(userId);
+        final rows = await _fetchRemoteWithNullGuard<List<Map<String, dynamic>>>(
+          operationName: 'loadMuscleStates',
+          fetch: () => gateway.fetchMuscleStateRows(userId),
+          isEmptyOrNull: (r) => r.isEmpty,
+          hasLocalData: () async =>
+              (await _localCache.loadMuscleStates()).isNotEmpty,
+        );
         if (rows.isNotEmpty) {
           final parsed = muscleStatesFromRows(rows);
           if (parsed.isNotEmpty) {
             await _localCache.saveMuscleStates(parsed);
+            await _setPendingFlag(_pendingMusclesKey, false);
             return parsed;
           }
         }
-      } catch (_) {
-        // オフライン時はローカルキャッシュへフォールバック
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] loadMuscleStates failed after retries: $e\n$st');
       }
     }
     return _localCache.loadMuscleStates();
@@ -468,6 +629,10 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
   @override
   Future<void> saveMuscleStates(Map<String, MuscleInputState> states) async {
     await _localCache.saveMuscleStates(states);
+    if (states.isNotEmpty) {
+      await _setPendingFlag(_pendingMusclesKey, true);
+    }
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null &&
@@ -478,28 +643,37 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
         await gateway.upsertMuscleStateRows(
           muscleStatesToRows(states, userId: userId, updatedAt: _clock()),
         );
-      } catch (_) {
-        // オフライン時はローカル保存のみで継続
+        await _setPendingFlag(_pendingMusclesKey, false);
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] saveMuscleStates failed: $e\n$st');
       }
     }
   }
 
   @override
   Future<Map<String, MachineHistoryEntry>> loadMachineHistory() async {
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
       try {
-        final rows = await gateway.fetchMachineHistoryRows(userId);
+        final rows = await _fetchRemoteWithNullGuard<List<Map<String, dynamic>>>(
+          operationName: 'loadMachineHistory',
+          fetch: () => gateway.fetchMachineHistoryRows(userId),
+          isEmptyOrNull: (r) => r.isEmpty,
+          hasLocalData: () async =>
+              (await _localCache.loadMachineHistory()).isNotEmpty,
+        );
         if (rows.isNotEmpty) {
           final parsed = machineHistoryFromRows(rows);
           if (parsed.isNotEmpty) {
             await _localCache.saveMachineHistory(parsed);
+            await _setPendingFlag(_pendingHistoryKey, false);
             return parsed;
           }
         }
-      } catch (_) {
-        // オフライン時はローカルキャッシュへフォールバック
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] loadMachineHistory failed after retries: $e\n$st');
       }
     }
     return _localCache.loadMachineHistory();
@@ -510,6 +684,10 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
     Map<String, MachineHistoryEntry> history,
   ) async {
     await _localCache.saveMachineHistory(history);
+    if (history.isNotEmpty) {
+      await _setPendingFlag(_pendingHistoryKey, true);
+    }
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null &&
@@ -520,19 +698,27 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
         await gateway.upsertMachineHistoryRows(
           machineHistoryToRows(history, userId: userId, updatedAt: _clock()),
         );
-      } catch (_) {
-        // オフライン時はローカル保存のみで継続
+        await _setPendingFlag(_pendingHistoryKey, false);
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] saveMachineHistory failed: $e\n$st');
       }
     }
   }
 
   @override
   Future<List<WorkoutSessionRecord>> loadSessionHistory() async {
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
       try {
-        final rows = await gateway.fetchWorkoutSessionRows(userId);
+        final rows = await _fetchRemoteWithNullGuard<List<Map<String, dynamic>>>(
+          operationName: 'loadSessionHistory',
+          fetch: () => gateway.fetchWorkoutSessionRows(userId),
+          isEmptyOrNull: (r) => r.isEmpty,
+          hasLocalData: () async =>
+              (await _localCache.loadSessionHistory()).isNotEmpty,
+        );
         if (rows.isNotEmpty) {
           final parsed = <WorkoutSessionRecord>[];
           for (final row in rows) {
@@ -564,8 +750,8 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
             return merged;
           }
         }
-      } catch (_) {
-        // オフライン時はローカルキャッシュへフォールバック
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] loadSessionHistory failed after retries: $e\n$st');
       }
     }
     return _localCache.loadSessionHistory();
@@ -582,6 +768,7 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
       normalizeSessionId,
     );
 
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
@@ -589,26 +776,31 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
         await gateway.upsertWorkoutSessionRow(
           sessionToRow(normalizedRecord, userId: userId),
         );
-      } catch (_) {
-        // オフライン時はローカル保存のみで継続
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] saveSessionRecord failed: $e\n$st');
       }
     }
   }
 
   @override
   Future<int> loadSessionCount() async {
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
       try {
-        final remoteCount = await gateway.fetchSessionCount(userId);
+        final remoteCount = await _runWithRetry<int?>(
+          () => gateway.fetchSessionCount(userId),
+          operationName: 'loadSessionCount',
+        );
         if (remoteCount != null) {
           final normalized = remoteCount <= 0 ? 1 : remoteCount;
           await _localCache.saveSessionCount(normalized);
+          await _setPendingFlag(_pendingSessionCountKey, false);
           return normalized;
         }
-      } catch (_) {
-        // オフライン時はローカルキャッシュへフォールバック
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] loadSessionCount failed after retries: $e\n$st');
       }
     }
     return _localCache.loadSessionCount();
@@ -618,6 +810,8 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
   Future<void> saveSessionCount(int count) async {
     final normalized = count <= 0 ? 1 : count;
     await _localCache.saveSessionCount(normalized);
+    await _setPendingFlag(_pendingSessionCountKey, true);
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
@@ -627,8 +821,9 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
           'session_count': normalized,
           'updated_at': _clock().toUtc().toIso8601String(),
         });
-      } catch (_) {
-        // オフライン時はローカル保存のみで継続
+        await _setPendingFlag(_pendingSessionCountKey, false);
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] saveSessionCount failed: $e\n$st');
       }
     }
   }
@@ -667,20 +862,30 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
 
   @override
   Future<Set<String>?> loadAvailableMachineIds() async {
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
       try {
-        final rows = await gateway.fetchUserMachineRows(userId);
+        final rows = await _fetchRemoteWithNullGuard<List<Map<String, dynamic>>>(
+          operationName: 'loadAvailableMachineIds',
+          fetch: () => gateway.fetchUserMachineRows(userId),
+          isEmptyOrNull: (r) => r.isEmpty,
+          hasLocalData: () async {
+            final local = await _localCache.loadAvailableMachineIds();
+            return local != null && local.isNotEmpty;
+          },
+        );
         if (rows.isNotEmpty) {
           final parsed = userMachinesFromRows(rows);
           if (parsed.isNotEmpty) {
             await _localCache.saveAvailableMachineIds(parsed);
+            await _setPendingFlag(_pendingMachinesKey, false);
             return parsed;
           }
         }
-      } catch (_) {
-        // オフライン時はローカルキャッシュへフォールバック
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] loadAvailableMachineIds failed after retries: $e\n$st');
       }
     }
     return _localCache.loadAvailableMachineIds();
@@ -689,6 +894,8 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
   @override
   Future<void> saveAvailableMachineIds(Set<String> machineIds) async {
     await _localCache.saveAvailableMachineIds(machineIds);
+    await _setPendingFlag(_pendingMachinesKey, true);
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
@@ -696,8 +903,9 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
         await gateway.upsertUserMachineRows(
           userMachinesToRows(machineIds, userId: userId, updatedAt: _clock()),
         );
-      } catch (_) {
-        // オフライン時はローカル保存のみで継続
+        await _setPendingFlag(_pendingMachinesKey, false);
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] saveAvailableMachineIds failed: $e\n$st');
       }
     }
   }
@@ -736,11 +944,15 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
 
   @override
   Future<List<Gym>> searchGyms(String query) async {
+    await _ensureAuthReady();
     final gateway = _resolveGateway();
     final userId = _resolveUserId();
     if (userId != null && userId.isNotEmpty && gateway != null) {
       try {
-        final gymRows = await gateway.searchGymRows(query);
+        final gymRows = await _runWithRetry<List<Map<String, dynamic>>>(
+          () => gateway.searchGymRows(query),
+          operationName: 'searchGyms',
+        );
         final results = <Gym>[];
         for (final row in gymRows) {
           final gymId = (row['id'] ?? '').toString();
@@ -774,8 +986,8 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
           for (final g in results) g.id: g,
         };
         return combinedById.values.toList();
-      } catch (_) {
-        // オフライン時はローカルキャッシュへフォールバック
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] searchGyms failed after retries: $e\n$st');
       }
     }
     return _localCache.searchGyms(query);
@@ -783,6 +995,7 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
 
   @override
   Future<Gym> registerGym(String name, Set<String> machineIds) async {
+    await _ensureAuthReady();
     final gateway = _resolveGateway();
     final userId = _resolveUserId();
     if (userId != null && userId.isNotEmpty && gateway != null) {
@@ -812,15 +1025,18 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
           await _localCache.saveAllGyms(merged.values.toList());
           return created;
         }
-      } catch (_) {
-        // オフライン時はローカル登録へフォールバック
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] registerGym failed: $e\n$st');
       }
     }
-    return _localCache.registerGym(name, machineIds);
+    final localCreated = await _localCache.registerGym(name, machineIds);
+    await _addPendingSetItem(_pendingGymIdsKey, localCreated.id);
+    return localCreated;
   }
 
   @override
   Future<Gym> updateGymMachines(String gymId, Set<String> machineIds) async {
+    await _ensureAuthReady();
     final gateway = _resolveGateway();
     final userId = _resolveUserId();
     Gym? updatedLocal;
@@ -829,6 +1045,7 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
     } catch (_) {
       // リモートのみにある店舗の場合は後続のリモート更新後にローカルへ追加
     }
+    await _addPendingSetItem(_pendingGymMachineIdsKey, gymId);
 
     if (userId != null && userId.isNotEmpty && gateway != null) {
       try {
@@ -836,6 +1053,7 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
         await gateway.upsertGymMachineRows(
           gymMachinesToRows(machineIds, gymId: gymId, updatedAt: now),
         );
+        await _removePendingSetItem(_pendingGymMachineIdsKey, gymId);
         if (updatedLocal != null) {
           return updatedLocal;
         }
@@ -851,8 +1069,8 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
           await _localCache.saveAllGyms(<Gym>[...localGyms, updated]);
           return updated;
         }
-      } catch (_) {
-        // オフライン時はローカル更新結果を返す
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] updateGymMachines failed: $e\n$st');
       }
     }
     if (updatedLocal != null) {
@@ -863,17 +1081,33 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
 
   @override
   Future<Gym?> loadSelectedGym() async {
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
       try {
-        final profileRow = await gateway.fetchProfileRow(userId);
+        final profileRow =
+            await _fetchRemoteWithNullGuard<Map<String, dynamic>?>(
+          operationName: 'loadSelectedGym',
+          fetch: () => gateway.fetchProfileRow(userId),
+          isEmptyOrNull: (r) =>
+              r == null || (r['selected_gym_id'] as String? ?? '').isEmpty,
+          hasLocalData: () async =>
+              (await _localCache.loadSelectedGym()) != null,
+        );
         final gymId = profileRow?['selected_gym_id'] as String?;
         if (gymId != null && gymId.isNotEmpty) {
           await _localCache.saveSelectedGymId(gymId);
-          final gymRow = await gateway.fetchGymRowById(gymId);
+          await _setPendingFlag(_pendingSelectedGymKey, false);
+          final gymRow = await _runWithRetry<Map<String, dynamic>?>(
+            () => gateway.fetchGymRowById(gymId),
+            operationName: 'fetchGymRowById',
+          );
           if (gymRow != null) {
-            final machineRows = await gateway.fetchGymMachineRows(gymId);
+            final machineRows = await _runWithRetry<List<Map<String, dynamic>>>(
+              () => gateway.fetchGymMachineRows(gymId),
+              operationName: 'fetchGymMachineRows',
+            );
             final machineIds = gymMachinesFromRows(machineRows);
             return Gym(
               id: gymId,
@@ -884,8 +1118,8 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
             );
           }
         }
-      } catch (_) {
-        // オフライン時はローカルキャッシュへフォールバック
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] loadSelectedGym failed after retries: $e\n$st');
       }
     }
     return _localCache.loadSelectedGym();
@@ -894,13 +1128,16 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
   @override
   Future<void> saveSelectedGymId(String? gymId) async {
     await _localCache.saveSelectedGymId(gymId);
+    await _setPendingFlag(_pendingSelectedGymKey, true);
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
       try {
         await gateway.upsertSelectedGymId(userId, gymId, _clock());
-      } catch (_) {
-        // オフライン時はローカル保存のみで継続
+        await _setPendingFlag(_pendingSelectedGymKey, false);
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] saveSelectedGymId failed: $e\n$st');
       }
     }
   }
@@ -908,14 +1145,221 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
   @override
   Future<void> clearAllData() async {
     await _localCache.clearAllData();
+    await _clearAllPendingFlags();
+    await _ensureAuthReady();
     final userId = _resolveUserId();
     final gateway = _resolveGateway();
     if (userId != null && userId.isNotEmpty && gateway != null) {
       try {
         await gateway.deleteUserData(userId);
-      } catch (_) {
-        // オフライン時はローカル消去のみ完了させる
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] clearAllData failed: $e\n$st');
       }
+    }
+  }
+
+  /// 未同期フラグのついたローカルデータおよびローカル限定店舗をリモートへ再送信する
+  Future<void> syncPendingData() async {
+    await _ensureAuthReady();
+    final userId = _resolveUserId();
+    final gateway = _resolveGateway();
+    if (userId == null || userId.isEmpty || gateway == null) {
+      return;
+    }
+
+    await _migrateAndSyncLocalGyms(userId: userId, gateway: gateway);
+
+    final pendingGymMachines = _getPendingSet(_pendingGymMachineIdsKey);
+    if (pendingGymMachines.isNotEmpty) {
+      final gyms = await _localCache.loadAllGyms();
+      final gymById = <String, Gym>{for (final g in gyms) g.id: g};
+      for (final gymId in pendingGymMachines) {
+        final gym = gymById[gymId];
+        if (gym == null) {
+          await _removePendingSetItem(_pendingGymMachineIdsKey, gymId);
+          continue;
+        }
+        try {
+          await gateway.upsertGymMachineRows(
+            gymMachinesToRows(
+              gym.machineIds,
+              gymId: gym.id,
+              updatedAt: _clock(),
+            ),
+          );
+          await _removePendingSetItem(_pendingGymMachineIdsKey, gymId);
+        } catch (e, st) {
+          debugPrint('[SupabaseWorkoutRepository] syncPendingData gym_machines($gymId) failed: $e\n$st');
+        }
+      }
+    }
+
+    if (_getPendingFlag(_pendingProfileKey)) {
+      final localProfile = await _localCache.loadProfile();
+      if (localProfile != null) {
+        try {
+          await gateway.upsertProfileRow(
+            profileToRow(localProfile, userId: userId, updatedAt: _clock()),
+          );
+          await _setPendingFlag(_pendingProfileKey, false);
+        } catch (e, st) {
+          debugPrint('[SupabaseWorkoutRepository] syncPendingData profile failed: $e\n$st');
+        }
+      } else {
+        await _setPendingFlag(_pendingProfileKey, false);
+      }
+    }
+
+    if (_getPendingFlag(_pendingSelectedGymKey)) {
+      final rawSelectedId = _localCache.prefs.getString(
+        LocalStorageKeys.selectedGymId,
+      );
+      try {
+        await gateway.upsertSelectedGymId(userId, rawSelectedId, _clock());
+        await _setPendingFlag(_pendingSelectedGymKey, false);
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] syncPendingData selected_gym_id failed: $e\n$st');
+      }
+    }
+
+    if (_getPendingFlag(_pendingMachinesKey)) {
+      final localMachines = await _localCache.loadAvailableMachineIds();
+      if (localMachines != null && localMachines.isNotEmpty) {
+        try {
+          await gateway.upsertUserMachineRows(
+            userMachinesToRows(
+              localMachines,
+              userId: userId,
+              updatedAt: _clock(),
+            ),
+          );
+          await _setPendingFlag(_pendingMachinesKey, false);
+        } catch (e, st) {
+          debugPrint('[SupabaseWorkoutRepository] syncPendingData user_machines failed: $e\n$st');
+        }
+      } else {
+        await _setPendingFlag(_pendingMachinesKey, false);
+      }
+    }
+
+    if (_getPendingFlag(_pendingMusclesKey)) {
+      final localMuscles = await _localCache.loadMuscleStates();
+      if (localMuscles.isNotEmpty) {
+        try {
+          await gateway.upsertMuscleStateRows(
+            muscleStatesToRows(localMuscles, userId: userId, updatedAt: _clock()),
+          );
+          await _setPendingFlag(_pendingMusclesKey, false);
+        } catch (e, st) {
+          debugPrint('[SupabaseWorkoutRepository] syncPendingData muscle_states failed: $e\n$st');
+        }
+      } else {
+        await _setPendingFlag(_pendingMusclesKey, false);
+      }
+    }
+
+    if (_getPendingFlag(_pendingHistoryKey)) {
+      final localHistory = await _localCache.loadMachineHistory();
+      if (localHistory.isNotEmpty) {
+        try {
+          await gateway.upsertMachineHistoryRows(
+            machineHistoryToRows(
+              localHistory,
+              userId: userId,
+              updatedAt: _clock(),
+            ),
+          );
+          await _setPendingFlag(_pendingHistoryKey, false);
+        } catch (e, st) {
+          debugPrint('[SupabaseWorkoutRepository] syncPendingData machine_history failed: $e\n$st');
+        }
+      } else {
+        await _setPendingFlag(_pendingHistoryKey, false);
+      }
+    }
+
+    if (_getPendingFlag(_pendingSessionCountKey)) {
+      final localCount = await _localCache.loadSessionCount();
+      try {
+        await gateway.upsertSessionCountRow(<String, dynamic>{
+          'user_id': userId,
+          'session_count': localCount <= 0 ? 1 : localCount,
+          'updated_at': _clock().toUtc().toIso8601String(),
+        });
+        await _setPendingFlag(_pendingSessionCountKey, false);
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] syncPendingData session_count failed: $e\n$st');
+      }
+    }
+  }
+
+  /// ローカルにのみ存在する店舗（非UUIDまたは未同期登録）をリモートへ移行し、ローカルIDと参照を差し替える
+  Future<void> _migrateAndSyncLocalGyms({
+    required String userId,
+    required SupabaseWorkoutGateway gateway,
+  }) async {
+    final pendingGymIds = _getPendingSet(_pendingGymIdsKey);
+    final localGyms = await _localCache.loadAllGyms();
+    if (localGyms.isEmpty && pendingGymIds.isEmpty) {
+      return;
+    }
+
+    var gymsChanged = false;
+    final updatedGyms = List<Gym>.from(localGyms);
+    final selectedGymId = _localCache.prefs.getString(
+      LocalStorageKeys.selectedGymId,
+    );
+
+    for (var i = 0; i < updatedGyms.length; i++) {
+      final gym = updatedGyms[i];
+      final isLocalOnlyId = !Uuid.isValidUUID(fromString: gym.id);
+      final isPending = pendingGymIds.contains(gym.id);
+      if (!isLocalOnlyId && !isPending) {
+        continue;
+      }
+
+      try {
+        final now = _clock();
+        final inserted = await gateway.insertGymRow(<String, dynamic>{
+          'name': gym.name.trim(),
+          'created_by': userId,
+          'updated_at': now.toUtc().toIso8601String(),
+        });
+        final remoteGymId = (inserted['id'] ?? '').toString();
+        if (remoteGymId.isEmpty) {
+          continue;
+        }
+
+        await gateway.upsertGymMachineRows(
+          gymMachinesToRows(
+            gym.machineIds,
+            gymId: remoteGymId,
+            updatedAt: now,
+          ),
+        );
+
+        final oldId = gym.id;
+        updatedGyms[i] = gym.copyWith(
+          id: remoteGymId,
+          name: (inserted['name'] ?? gym.name).toString(),
+          updatedAt: now,
+        );
+        gymsChanged = true;
+
+        if (selectedGymId == oldId) {
+          await _localCache.saveSelectedGymId(remoteGymId);
+          await _setPendingFlag(_pendingSelectedGymKey, true);
+        }
+
+        await _removePendingSetItem(_pendingGymIdsKey, oldId);
+        await _removePendingSetItem(_pendingGymMachineIdsKey, oldId);
+      } catch (e, st) {
+        debugPrint('[SupabaseWorkoutRepository] migrate local gym(${gym.id}) failed: $e\n$st');
+      }
+    }
+
+    if (gymsChanged) {
+      await _localCache.saveAllGyms(updatedGyms);
     }
   }
 }

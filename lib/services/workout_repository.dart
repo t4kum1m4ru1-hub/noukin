@@ -40,6 +40,8 @@ class LocalWorkoutRepository implements WorkoutRepository {
   final LocalStorageService _storage;
   Future<void> _sessionWriteQueue = Future<void>.value();
 
+  SharedPreferences get prefs => _storage.prefs;
+
   LocalWorkoutRepository(SharedPreferences prefs)
     : _storage = LocalStorageService(prefs);
 

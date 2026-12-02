@@ -469,6 +469,8 @@ void main() {
           localCache: local,
           client: client,
           userIdProvider: () => 'uid-blocked',
+          retryDelays: const <Duration>[],
+          sessionReadyTimeout: Duration.zero,
         );
         const profile = UserProfile(birthYear: 1994);
         await repo.saveProfile(profile);
@@ -647,5 +649,111 @@ void main() {
       expect(offlineFound.length, 1);
       expect(offlineFound.first.machineIds, const <String>{'mac1', 'mac11', 'mac16'});
     });
+
+    test('loadProfile retries transient failures and transient null when local cache exists', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final local = LocalWorkoutRepository(prefs);
+      await local.saveProfile(const UserProfile(experience: ExperienceLevel.beginner));
+
+      final gateway = _FlakyProfileGateway(
+        failuresBeforeSuccess: 2,
+        nullsBeforeSuccess: 1,
+        remoteRow: SupabaseWorkoutRepository.profileToRow(
+          const UserProfile(experience: ExperienceLevel.intermediate, birthYear: 1991),
+          userId: 'uid-retry',
+        ),
+      );
+      final repo = SupabaseWorkoutRepository(
+        localCache: local,
+        remoteGateway: gateway,
+        userIdProvider: () => 'uid-retry',
+        retryDelays: const <Duration>[Duration.zero, Duration.zero, Duration.zero],
+      );
+
+      final loaded = await repo.loadProfile();
+      expect(loaded?.experience, ExperienceLevel.intermediate);
+      expect(loaded?.birthYear, 1991);
+      expect(gateway.fetchCalls, 4);
+    });
+
+    test('syncPendingData pushes failed offline writes and migrates non-UUID local gyms', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final local = LocalWorkoutRepository(prefs);
+      final gateway = _FakeSupabaseWorkoutGateway();
+
+      // Pre-seed a non-UUID local-only gym and select it
+      await local.saveAllGyms(<Gym>[
+        Gym(
+          id: 'local_only_gym_1',
+          name: 'ローカル店舗',
+          machineIds: const <String>{'mac1', 'mac2'},
+        ),
+      ]);
+      await local.saveSelectedGymId('local_only_gym_1');
+
+      var isLoggedIn = true;
+      final repo = SupabaseWorkoutRepository(
+        localCache: local,
+        remoteGateway: gateway,
+        userIdProvider: () => isLoggedIn ? 'uid-sync' : null,
+        retryDelays: const <Duration>[Duration.zero, Duration.zero, Duration.zero],
+      );
+
+      // Save profile while remote throws -> stays pending
+      gateway.shouldThrow = true;
+      await repo.saveProfile(
+        const UserProfile(experience: ExperienceLevel.intermediate, birthYear: 1993),
+      );
+
+      // Re-enable network and run syncPendingData
+      gateway.shouldThrow = false;
+      await repo.syncPendingData();
+
+      expect(gateway.lastUpsertedProfileRow?['experience'], 'intermediate');
+      expect(gateway.gymRows.length, 1);
+      final remoteGymId = gateway.gymRows.first['id'] as String;
+      expect(remoteGymId, isNot('local_only_gym_1'));
+      expect(gateway.gymMachineRows.every((r) => r['gym_id'] == remoteGymId), isTrue);
+      expect(gateway.profileRow?['selected_gym_id'], remoteGymId);
+
+      final migratedSelected = await local.loadSelectedGym();
+      expect(migratedSelected?.id, remoteGymId);
+
+      // Simulate logout -> local reset -> re-login restores intermediate from remote
+      isLoggedIn = false;
+      expect(await repo.loadProfile(), isNotNull);
+      isLoggedIn = true;
+      final reloaded = await repo.loadProfile();
+      expect(reloaded?.experience, ExperienceLevel.intermediate);
+    });
   });
+}
+
+class _FlakyProfileGateway extends _FakeSupabaseWorkoutGateway {
+  int failuresBeforeSuccess;
+  int nullsBeforeSuccess;
+  final Map<String, dynamic> remoteRow;
+  int fetchCalls = 0;
+
+  _FlakyProfileGateway({
+    required this.failuresBeforeSuccess,
+    required this.nullsBeforeSuccess,
+    required this.remoteRow,
+  });
+
+  @override
+  Future<Map<String, dynamic>?> fetchProfileRow(String userId) async {
+    fetchCalls++;
+    if (failuresBeforeSuccess > 0) {
+      failuresBeforeSuccess--;
+      throw const SocketException('Transient error');
+    }
+    if (nullsBeforeSuccess > 0) {
+      nullsBeforeSuccess--;
+      return null;
+    }
+    return remoteRow;
+  }
 }

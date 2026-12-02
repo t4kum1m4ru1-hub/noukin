@@ -11,6 +11,7 @@ import '../models/models.dart';
 import '../screens/training_flow_screen.dart';
 import '../services/auth_service.dart';
 import '../services/local_storage_service.dart';
+import '../services/supabase_workout_repository.dart';
 import '../services/workout_repository.dart';
 
 /// アプリ全体の状態（プロファイル・54筋肉状態・29マシン履歴・セッション履歴・認証）を統合管理する ChangeNotifier
@@ -124,72 +125,80 @@ class AppState extends ChangeNotifier {
       final repo = _repository!;
       final auth = _authService!;
 
+      if (repo is SupabaseWorkoutRepository) {
+        await repo.syncPendingData();
+      }
       final loadedUser = await auth.getCurrentUser();
-      final loadedProfile = await repo.loadProfile();
-      final effectiveProfile = loadedProfile ?? const UserProfile();
-
-      final defaultMuscles = MasterData.defaultMuscleStates(
-        effectiveProfile.purpose,
-      );
-      final loadedMuscles = await repo.loadMuscleStates();
-      final mergedMuscles = <String, MuscleInputState>{
-        for (final entry in defaultMuscles.entries)
-          entry.key: _sanitizeMuscleState(
-            loadedMuscles[entry.key] ?? entry.value,
-          ),
-      };
-
-      final defaultHistory = MasterData.defaultMachineHistory();
-      final loadedHistory = await repo.loadMachineHistory();
-      final mergedHistory = <String, MachineHistoryEntry>{
-        for (final entry in defaultHistory.entries)
-          entry.key: loadedHistory[entry.key] ?? entry.value,
-      };
-
-      final loadedSessions = await repo.loadSessionHistory();
-      final loadedCount = await repo.loadSessionCount();
-      final loadedMachineIds = await repo.loadAvailableMachineIds();
-      final loadedSelectedGym = await repo.loadSelectedGym();
-      final prefs = await SharedPreferences.getInstance();
-      final rawVolume = LocalStorageService(prefs).readDouble(
-        LocalStorageKeys.voiceGuideVolume,
-      );
-      final effectiveVolume = _clampVoiceVolume(
-        rawVolume ?? defaultVoiceGuideVolume,
-      );
-
-      final validMasterIds = MasterData.machines.map((m) => m.id).toSet();
-      final sanitizedMachineIds = loadedMachineIds == null
-          ? validMasterIds
-          : loadedMachineIds.where(validMasterIds.contains).toSet();
-      final effectiveMachineIds = sanitizedMachineIds.isEmpty
-          ? validMasterIds
-          : sanitizedMachineIds;
-
-      if (loadedMuscles.isEmpty) {
-        await repo.saveMuscleStates(mergedMuscles);
-      }
-      if (loadedHistory.isEmpty) {
-        await repo.saveMachineHistory(mergedHistory);
-      }
-
       _currentUser = loadedUser;
-      _profile = effectiveProfile;
-      _muscleStates = mergedMuscles;
-      _machineHistory = mergedHistory;
-      _sessionHistory = List<WorkoutSessionRecord>.unmodifiable(loadedSessions);
-      _sessionCount = loadedCount <= 0 ? 1 : loadedCount;
-      _availableMachineIds = effectiveMachineIds;
-      _selectedGym = loadedSelectedGym;
-      _voiceGuideVolume = effectiveVolume;
+      await _loadAllFromRepository(repo);
       _isInitialized = true;
       notifyListeners();
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('[AppState] initialize failed: $e\n$st');
       _isInitialized = true;
       notifyListeners();
     } finally {
       _initFuture = null;
     }
+  }
+
+  Future<void> _loadAllFromRepository(WorkoutRepository repo) async {
+    final loadedProfile = await repo.loadProfile();
+    final effectiveProfile = loadedProfile ?? const UserProfile();
+
+    final defaultMuscles = MasterData.defaultMuscleStates(
+      effectiveProfile.purpose,
+    );
+    final loadedMuscles = await repo.loadMuscleStates();
+    final mergedMuscles = <String, MuscleInputState>{
+      for (final entry in defaultMuscles.entries)
+        entry.key: _sanitizeMuscleState(
+          loadedMuscles[entry.key] ?? entry.value,
+        ),
+    };
+
+    final defaultHistory = MasterData.defaultMachineHistory();
+    final loadedHistory = await repo.loadMachineHistory();
+    final mergedHistory = <String, MachineHistoryEntry>{
+      for (final entry in defaultHistory.entries)
+        entry.key: loadedHistory[entry.key] ?? entry.value,
+    };
+
+    final loadedSessions = await repo.loadSessionHistory();
+    final loadedCount = await repo.loadSessionCount();
+    final loadedMachineIds = await repo.loadAvailableMachineIds();
+    final loadedSelectedGym = await repo.loadSelectedGym();
+    final prefs = await SharedPreferences.getInstance();
+    final rawVolume = LocalStorageService(prefs).readDouble(
+      LocalStorageKeys.voiceGuideVolume,
+    );
+    final effectiveVolume = _clampVoiceVolume(
+      rawVolume ?? defaultVoiceGuideVolume,
+    );
+
+    final validMasterIds = MasterData.machines.map((m) => m.id).toSet();
+    final sanitizedMachineIds = loadedMachineIds == null
+        ? validMasterIds
+        : loadedMachineIds.where(validMasterIds.contains).toSet();
+    final effectiveMachineIds = sanitizedMachineIds.isEmpty
+        ? validMasterIds
+        : sanitizedMachineIds;
+
+    if (loadedMuscles.isEmpty) {
+      await repo.saveMuscleStates(mergedMuscles);
+    }
+    if (loadedHistory.isEmpty) {
+      await repo.saveMachineHistory(mergedHistory);
+    }
+
+    _profile = effectiveProfile;
+    _muscleStates = mergedMuscles;
+    _machineHistory = mergedHistory;
+    _sessionHistory = List<WorkoutSessionRecord>.unmodifiable(loadedSessions);
+    _sessionCount = loadedCount <= 0 ? 1 : loadedCount;
+    _availableMachineIds = effectiveMachineIds;
+    _selectedGym = loadedSelectedGym;
+    _voiceGuideVolume = effectiveVolume;
   }
 
   Future<WorkoutRepository> _ensureRepository() async {
@@ -617,6 +626,11 @@ class AppState extends ChangeNotifier {
     final auth = await _ensureAuthService();
     final user = await auth.signInWithGoogle();
     _currentUser = user;
+    final repo = await _ensureRepository();
+    if (repo is SupabaseWorkoutRepository) {
+      await repo.syncPendingData();
+    }
+    await _loadAllFromRepository(repo);
     notifyListeners();
     return user;
   }
